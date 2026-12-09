@@ -7,7 +7,7 @@ Build Spears Sans v2.0:
 in both WOFF2 (web) and TTF (desktop) formats.
 
 Blends:
-- Geist Sans (Vercel, SIL OFL 1.1) for clean Swiss geometry and spacing
+- Geist Sans & Italic (Vercel, SIL OFL 1.1) for clean Swiss geometry and spacing
 - Atkinson Hyperlegible Next & Italic (Braille Institute, SIL OFL 1.1) for unambiguous
   look-alike characters (I, l, 1, 0, 6, 9, Q, J, q + tabular digits), optically
   stem-matched via Atkinson's continuous variable weight axis
@@ -80,6 +80,7 @@ DOCS_FONTS_DIR = ROOT / "docs" / "fonts"
 
 GEIST_URL = "https://github.com/google/fonts/raw/main/ofl/geist/Geist%5Bwght%5D.ttf"
 ATKINSON_URL = "https://github.com/google/fonts/raw/main/ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext%5Bwght%5D.ttf"
+GEIST_ITALIC_URL = "https://cdn.jsdelivr.net/npm/geist@1.9.2/dist/fonts/geist-sans/Geist-Italic%5Bwght%5D.ttf"
 ATKINSON_ITALIC_URL = "https://github.com/google/fonts/raw/main/ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf"
 
 TABULAR_DIGIT_SWAPS = {"0": "zero.tf", "1": "one.tf", "6": "six.tf", "9": "nine.tf"}
@@ -111,20 +112,22 @@ SUBSET_UNICODES = (
 )
 
 
-def ensure_sources() -> tuple[Path, Path, Path]:
+def ensure_sources() -> tuple[Path, Path, Path, Path]:
     SRC_DIR.mkdir(parents=True, exist_ok=True)
     geist_path = SRC_DIR / "Geist-VF.ttf"
+    geist_it_path = SRC_DIR / "Geist-Italic-VF.ttf"
     atk_path = SRC_DIR / "AtkinsonNext-VF.ttf"
     atk_it_path = SRC_DIR / "AtkinsonNext-Italic-VF.ttf"
     for path, url, label in [
         (geist_path, GEIST_URL, "Geist Sans"),
+        (geist_it_path, GEIST_ITALIC_URL, "Geist Sans Italic"),
         (atk_path, ATKINSON_URL, "Atkinson Hyperlegible Next"),
         (atk_it_path, ATKINSON_ITALIC_URL, "Atkinson Hyperlegible Next Italic"),
     ]:
         if not path.exists():
             print(f"Downloading {label} -> {path}")
             urllib.request.urlretrieve(url, path)
-    return geist_path, atk_path, atk_it_path
+    return geist_path, geist_it_path, atk_path, atk_it_path
 
 
 def measure_H_stem(font: TTFont, y_probe: float) -> float:
@@ -172,25 +175,22 @@ def _glyph_metrics(font: TTFont, ch: str) -> tuple[int, int, int, int, int]:
     return lsb, rsb, adv, g.yMin, g.yMax
 
 
-def slant_font_for_italic(font: TTFont, angle_deg: float = ITALIC_ANGLE_DEG) -> None:
-    """Slant all non-composite glyphs in `font` around y = xHeight/2 to match Atkinson Italic's slant."""
-    tan_a = math.tan(math.radians(angle_deg))
-    pivot_y = (font["OS/2"].sxHeight or 530) * 0.5
+def shear_glyphs(font: TTFont, tan_a: float, pivot_y: float) -> None:
+    """Shear every glyph by tan_a around pivot_y. Italics are stood upright (-tan) at the start of a build and
+    slanted back (+tan) at the end, so every step in between works exactly as it does for the upright font."""
     glyf = font["glyf"]
     for gname in font.getGlyphOrder():
         g = glyf[gname]
-        if g.numberOfContours <= 0:
-            if g.isComposite():
-                for comp in g.components:
-                    if hasattr(comp, "x") and hasattr(comp, "y"):
-                        comp.x = round(comp.x + comp.y * tan_a)
+        if g.isComposite():
+            for comp in g.components:
+                comp.x = round(comp.x + comp.y * tan_a)
             continue
-        coords, end_pts, flags = g.getCoordinates(glyf)
-        slanted = [(round(x + (y - pivot_y) * tan_a), round(y)) for x, y in coords]
-        g.coordinates = GlyphCoordinates(slanted)
+        if g.numberOfContours <= 0:
+            continue
+        coords, _, _ = g.getCoordinates(glyf)
+        g.coordinates = GlyphCoordinates([(round(x + (y - pivot_y) * tan_a), y) for x, y in coords])
         g.recalcBounds(glyf)
-        adv, _ = font["hmtx"][gname]
-        font["hmtx"][gname] = (adv, g.xMin)
+        font["hmtx"][gname] = (font["hmtx"][gname][0], g.xMin)
 
 
 def transplant_glyph(
@@ -342,12 +342,11 @@ def _rect_ccw(x0: float, y0: float, x1: float, y1: float) -> list[tuple[int, int
     return [(round(x0), round(y0)), (round(x1), round(y0)), (round(x1), round(y1)), (round(x0), round(y1))]
 
 
-def _contours_to_glyph(contours: list[list[tuple[int, int]]], italic: bool, pivot_y: float) -> object:
+def _contours_to_glyph(contours: list[list[tuple[int, int]]]) -> object:
     pen = TTGlyphPen(None)
     for contour in contours:
-        pts = [(round(x + (y - pivot_y) * ITALIC_TAN), y) for x, y in contour] if italic else contour
-        pen.moveTo(pts[0])
-        for p in pts[1:]:
+        pen.moveTo(contour[0])
+        for p in contour[1:]:
             pen.lineTo(p)
         pen.closePath()
     return pen.glyph()
@@ -369,7 +368,7 @@ def _arc_quad_segments(cx: float, cy: float, r: float, start_deg: float, sweep_d
     return segs
 
 
-def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: float, italic: bool, pivot_y: float) -> object:
+def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: float) -> object:
     """
     Exact ISO 9995-7 / Bowen-knot Command symbol (⌘, U+2318) with ZERO overlapping contours:
     - 1 continuous CW outer silhouette tracing all four 270° corner loops and recessed sides
@@ -385,8 +384,6 @@ def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: f
 
     def xform(pt: tuple[float, float]) -> tuple[int, int]:
         x, y = pt
-        if italic:
-            x = x + (y - pivot_y) * ITALIC_TAN
         return (round(x), round(y))
 
     # 1. Single continuous CW outer silhouette (Y-up: CW arc has negative sweep -270°).
@@ -443,11 +440,10 @@ def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: f
     return pen.glyph()
 
 
-def add_ui_symbols(font: TTFont, stem: float, italic: bool = False) -> int:
+def add_ui_symbols(font: TTFont, stem: float) -> int:
     """Add stem-matched UI & macOS shortcut symbols (✓, ✕, ⌘, ⌥, ⌃, ⏎, ⌫) built to ISO 9995-7 geometry."""
     hw = max(25.0, min(stem * 0.42, 54.0))  # half stroke width, optically matched to cap stems
     cap = float(font["OS/2"].sCapHeight or 710)
-    pivot_y = (font["OS/2"].sxHeight or 530) * 0.5
     mid_y = cap * 0.5  # 355u
 
     symbols: dict[int, tuple[str, int, list[list[tuple[int, int]]]]] = {}
@@ -525,7 +521,7 @@ def add_ui_symbols(font: TTFont, stem: float, italic: bool = False) -> int:
     for cp, (gname, adv, contours) in symbols.items():
         if gname not in glyph_order:
             glyph_order.append(gname)
-        g = _contours_to_glyph(contours, italic=italic, pivot_y=pivot_y)
+        g = _contours_to_glyph(contours)
         glyf[gname] = g
         g.recalcBounds(glyf)
         hmtx[gname] = (adv, g.xMin)
@@ -540,7 +536,7 @@ def add_ui_symbols(font: TTFont, stem: float, italic: bool = False) -> int:
     cmd_stroke = max(56.0, min(stem * 0.78, 96.0))
     if cmd_name not in glyph_order:
         glyph_order.append(cmd_name)
-    cmd_g = _cmd_glyph_contours(cx=430.0, cy=mid_y, a=96.0, loop_r=96.0, stroke=cmd_stroke, italic=italic, pivot_y=pivot_y)
+    cmd_g = _cmd_glyph_contours(cx=430.0, cy=mid_y, a=96.0, loop_r=96.0, stroke=cmd_stroke)
     glyf[cmd_name] = cmd_g
     cmd_g.recalcBounds(glyf)
     hmtx[cmd_name] = (cmd_adv, cmd_g.xMin)
@@ -557,7 +553,7 @@ def add_ui_symbols(font: TTFont, stem: float, italic: bool = False) -> int:
 # Case-sensitive punctuation (`case`) + automatic contextual lifting (`calt`)
 # ---------------------------------------------------------------------------
 
-def add_case_and_calt(font: TTFont, italic: bool = False) -> int:
+def add_case_and_calt(font: TTFont) -> int:
     """Create cap-height-centered `.case` punctuation and wire both `case` and automatic `calt` GSUB features."""
     if "GSUB" not in font:
         return 0
@@ -584,7 +580,7 @@ def add_case_and_calt(font: TTFont, italic: bool = False) -> int:
         dy = round(cap_mid - cur_mid)
         if abs(dy) < 15:
             continue
-        dx = round(dy * ITALIC_TAN) if italic else 0
+        dx = 0
         cloned = copy.deepcopy(src)
         coords, _, _ = cloned.getCoordinates(glyf)
         cloned.coordinates = GlyphCoordinates([(x + dx, y + dy) for x, y in coords])
@@ -1168,6 +1164,9 @@ def build_weight(
 ) -> tuple[TTFont, dict[str, list[list[bool]]]]:
     geist = instantiateVariableFont(geist_vf, {"wght": weight}, inplace=False)
     atk_ref = instantiateVariableFont(atk_vf, {"wght": 400}, inplace=False)
+    pivot = (geist["OS/2"].sxHeight or 530) * 0.5
+    if italic:
+        shear_glyphs(geist, -ITALIC_TAN, pivot)
 
     cap_scale = (geist["OS/2"].sCapHeight or 710) / (atk_ref["OS/2"].sCapHeight or 668)
     x_scale = (geist["OS/2"].sxHeight or 530) / (atk_ref["OS/2"].sxHeight or 496)
@@ -1181,8 +1180,10 @@ def build_weight(
     geist_stem = measure_H_stem(geist, 150.0)
     atk_w, atk_stem = find_matching_atkinson_weight(atk_vf, geist_stem, cap_scale)
     atk = instantiateVariableFont(atk_vf, {"wght": atk_w}, inplace=False)
+    if italic:
+        shear_glyphs(atk, -ITALIC_TAN, pivot)
 
-    # Measure upright Geist master reference metrics BEFORE slanting so sidebearing rhythm matches.
+    # Reference metrics for spacing the borrowed letters (italics are stood upright at this point).
     h_lsb, h_rsb, _, _, cap_ymax = _glyph_metrics(geist, "H")
     o_lsb, _, _, o_ymin, o_ymax = _glyph_metrics(geist, "O")
     n_lsb, _, _, _, _ = _glyph_metrics(geist, "n")
@@ -1190,8 +1191,6 @@ def build_weight(
     _, _, _, _, p_ymax = _glyph_metrics(geist, "p")
     e8_lsb, e8_rsb, _, _, _ = _glyph_metrics(geist, "8")
 
-    if italic:
-        slant_font_for_italic(geist, ITALIC_ANGLE_DEG)
 
     gcmap, acmap = geist.getBestCmap(), atk.getBestCmap()
 
@@ -1261,11 +1260,13 @@ def build_weight(
     removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, custom_kerns)
 
     dots = apply_geist_round_dots(geist)
-    ui_syms = add_ui_symbols(geist, geist_stem, italic=italic)
-    case_cnt = add_case_and_calt(geist, italic=italic)
+    ui_syms = add_ui_symbols(geist, geist_stem)
+    case_cnt = add_case_and_calt(geist)
 
     corner_r = round(geist_stem * 0.24, 1)
     corners, mask = round_exterior_corners(geist, corner_r, corner_mask=corner_mask)
+    if italic:
+        shear_glyphs(geist, ITALIC_TAN, pivot)
     set_font_names(geist, style, weight, italic=italic)
     subset_font(geist)
 
@@ -1333,8 +1334,9 @@ def build_variable_font(masters: list[tuple[int, str, Path]], italic: bool = Fal
 
 
 def main() -> None:
-    geist_path, atk_path, atk_it_path = ensure_sources()
+    geist_path, geist_it_path, atk_path, atk_it_path = ensure_sources()
     geist_vf = TTFont(geist_path)
+    geist_it_vf = TTFont(geist_it_path)
     atk_vf = TTFont(atk_path)
     atk_it_vf = TTFont(atk_it_path)
 
@@ -1352,7 +1354,7 @@ def main() -> None:
     italic_masters: list[tuple[int, str, Path]] = []
     italic_mask = None
     for weight, style in [(400, "Italic"), (500, "Medium Italic"), (600, "SemiBold Italic"), (700, "Bold Italic")]:
-        _, mask = build_weight(geist_vf, atk_it_vf, weight, style, italic=True, corner_mask=italic_mask)
+        _, mask = build_weight(geist_it_vf, atk_it_vf, weight, style, italic=True, corner_mask=italic_mask)
         if italic_mask is None:
             italic_mask = mask
         italic_masters.append((weight, style, DESKTOP_DIR / f"SpearsSans-{style.replace(' ', '')}.ttf"))

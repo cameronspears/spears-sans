@@ -114,9 +114,9 @@ Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay c
 | `600` | SemiBold | `130.0u` | `548.7` | `31.2u` | `624u` | `15.0 KB` | `38.7 KB` |
 | `700` | Bold | `152.0u` | `681.3` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
 | `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.1 KB`** | **`103.1 KB`** |
-| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`46.3 KB`** | **`106.4 KB`** |
+| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`48.3 KB`** | **`110.1 KB`** |
 
-A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.4–16.3 KB` each).
+A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.9–17.0 KB` each).
 
 ### Character changes
 
@@ -131,7 +131,7 @@ A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the sin
 | `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + smooth G1 Bézier outer corners | Softens cold Swiss geometry without losing crispness |
 | `12:30`, `400-700`, `(100%)` | Case-sensitive punctuation (`case`) + automatic `calt` | Automatically lifts `:`, `-`, `–`, `—`, and brackets to cap center next to digits & uppercase |
 | `⌘`, `⇧`, `⌥`, `⌃`, `⏎`, `⌫`, `✓`, `✕` | Weight-matched native UI & macOS keycap symbols | Zero system-font fallback in command palettes and status pills |
-| `Italic` (400–700) | Atkinson Italic look-alikes + -12° Swiss slant | Real italics without synthetic browser slanting |
+| `Italic` (400–700) | Built on Geist's drawn italic, with Atkinson Italic look-alikes | Real italics, not a slanted upright |
 
 ### How to rebuild or customize it
 
@@ -152,5 +152,5 @@ The script automatically downloads the official open-source Geist Sans and Atkin
 Spears Sans is open source under the **SIL Open Font License, Version 1.1** ([`OFL.txt`](OFL.txt)). You can use it, change it, and ship it in personal or commercial work.
 
 It's built on two open-source typefaces, which use the same license:
-- **[Geist](https://vercel.com/font)** - Copyright 2023 Vercel Inc. (SIL OFL 1.1)
+- **[Geist and Geist Italic](https://vercel.com/font)** - Copyright 2023 Vercel Inc. and 2024 The Geist Project Authors (SIL OFL 1.1)
 - **[Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont)** - Copyright 2024 Braille Institute of America, Inc. (SIL OFL 1.1)
