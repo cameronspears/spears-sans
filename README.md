@@ -26,7 +26,7 @@ It combines three ideas into one cohesive font:
 
 1. **Geist Sans's crisp structure** — tight, modern Swiss proportions and clean rhythm across UI copy and headings.
 2. **Atkinson Hyperlegible's unmistakable characters** — the classic look-alike traps (`I l 1`, `O 0`, `6 9`, `Q J`, `q`) are transplanted from Atkinson Hyperlegible Next and **mathematically stem-matched** using Atkinson's continuous variable weight axis, so they never look heavier or shorter than the letters next to them.
-3. **Warm, tactile corner softness** — circular dots on `i`, `j`, and punctuation, plus subtle quadratic-Bézier rounding on outer corners only (keeping inner junctions sharp so small numbers never blur).
+3. **Warm, tactile corner softness** — circular dots on `i`, `j`, and punctuation, plus true de Casteljau quadratic-Bézier subdivision and tangent-continuous (G1) corner fillets on outer corners only (keeping inner junctions sharp so small numbers never blur, and curved ends like `g`, `s`, `a`, `c`, `e`, `3`, and `5` smooth with zero kinks).
 
 ---
 
@@ -50,12 +50,12 @@ Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay
 
 | Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338.4` | `14.6u` | `600u` | `12.4 KB` | `34.0 KB` |
-| `500` | Medium | `108.0u` | `436.3` | `18.4u` | `612u` | `13.2 KB` | `34.0 KB` |
-| `600` | SemiBold | `130.0u` | `548.7` | `22.1u` | `624u` | `13.2 KB` | `34.0 KB` |
-| `700` | Bold | `152.0u` | `681.3` | `25.8u` | `636u` | `13.3 KB` | `33.9 KB` |
+| `400` | Regular | `86.0u` | `338.4` | `14.6u` | `600u` | `13.6 KB` | `37.3 KB` |
+| `500` | Medium | `108.0u` | `436.3` | `18.4u` | `612u` | `14.3 KB` | `37.4 KB` |
+| `600` | SemiBold | `130.0u` | `548.7` | `22.1u` | `624u` | `14.3 KB` | `37.4 KB` |
+| `700` | Bold | `152.0u` | `681.3` | `25.8u` | `636u` | `14.5 KB` | `37.3 KB` |
 
-A two-weight UI setup (`400` + `600`) ships in **25.6 KB total** over the wire.
+A two-weight UI setup (`400` + `600`) ships in **27.9 KB total** over the wire.
 
 ---
 
@@ -119,7 +119,7 @@ pip install fonttools brotli
 python3 scripts/build.py
 ```
 
-The script automatically downloads the official open-source Geist Sans and Atkinson Hyperlegible Next variable fonts from Google Fonts, solves the optical weight match, rounds exterior corners, subsets to Basic Latin + Latin-1 + UI punctuation/arrows/math, and outputs both `.woff2` and `.ttf` files.
+The script automatically downloads the official open-source Geist Sans and Atkinson Hyperlegible Next variable fonts from Google Fonts, solves the optical weight match, rounds exterior corners via de Casteljau Bézier subdivision and G1 fillets, subsets to Basic Latin + Latin-1 + UI punctuation/arrows/math, and outputs both `.woff2` and `.ttf` files.
 
 ---
 
