@@ -1,8 +1,20 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/specimen-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="./assets/specimen-light.png" />
-  <img alt="Spears Sans type specimen showing Regular, Medium, SemiBold, and Bold weights, hyperlegible look-alike characters (Il1 O0 69 QJ q), circular dots, and aligned tabular numbers" src="./assets/specimen-light.png" />
-</picture>
+<p align="center">
+  <a href="https://cameronspears.github.io/spears-sans/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/specimen-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="./assets/specimen-light.png" />
+      <img alt="Spears Sans type specimen showing Regular, Medium, SemiBold, and Bold weights, hyperlegible look-alike characters (Il1 O0 69 QJ q), circular dots, and aligned tabular numbers" src="./assets/specimen-light.png" />
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong><a href="https://cameronspears.github.io/spears-sans/">Try the live interactive demo &rarr;</a></strong>
+  &nbsp;&middot;&nbsp;
+  <a href="./fonts/desktop/">Download Desktop (.ttf)</a>
+  &nbsp;&middot;&nbsp;
+  <a href="./fonts/web/">Download Web (.woff2)</a>
+</p>
 
 # Spears Sans
 
