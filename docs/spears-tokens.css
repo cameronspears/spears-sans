@@ -1,0 +1,154 @@
+/* Spears System — Glacier × Paul Tol (Empirical)
+   Measured to pass WCAG 2.2 AA/AAA and APCA (|Lc| >= 75 body, >= 60 muted/tags)
+   in both Daylight (light) and Twilight (dark). Zero dependencies. */
+
+:root {
+  /* Daylight surfaces (low-glare chalk mist) */
+  --surface: #F1F3F2;
+  --surface-raised: #FAFBF9;
+  --surface-sunken: #E4E8E7;
+
+  /* Structural borders */
+  --border: #CDD5D4;
+  --border-strong: #667274;
+
+  /* Ink (deep slate — never pure #000) */
+  --ink: #141B1F;
+  --ink-muted: #4B575E;
+  --ink-inverse: #FAFBF9;
+
+  /* Accent: Glacier blue (one per view) */
+  --accent: #1B658A;
+  --on-accent: #FAFBF9;
+  --accent-tint: #DFEEF5;
+  --accent-inverse: #7AC4E6;
+  --link: #165475;
+  --focus: #1B658A;
+
+  /* Trail spectrum (Paul Tol Muted — colorblind-safe) */
+  --success: #1D6E5C;
+  --success-tint: #DDF2EC;
+  --warning: #8F5A0E;
+  --warning-tint: #FAF0D7;
+  --danger: #A33A5A;
+  --danger-tint: #FBE7EE;
+
+  /* Typography */
+  --font-sans: "Spears Sans", "Atkinson Hyperlegible Next", system-ui, -apple-system, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Curves (Spears Fillet — Bar & Neta 2006 + Spears Sans 17% fillet) */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  /* Layered tactile depth */
+  --bevel-top: inset 0 1px 0 rgba(255, 255, 255, .75);
+  --shadow-press: inset 0 1px 0 rgba(255, 255, 255, .35), 0 2px 0 rgba(20, 27, 31, .16);
+  --shadow-press-accent: inset 0 1px 0 rgba(255, 255, 255, .22), 0 2px 0 #11445E;
+  --shadow-1: var(--bevel-top), 0 .7px 1.5px rgba(20, 27, 31, .03), 0 2.5px 6px rgba(20, 27, 31, .04), 0 8px 20px rgba(20, 27, 31, .05);
+  --shadow-2: var(--bevel-top), 0 1px 2px rgba(20, 27, 31, .04), 0 4px 10px rgba(20, 27, 31, .06), 0 14px 28px rgba(20, 27, 31, .08);
+  --shadow-3: var(--bevel-top), 0 2px 4px rgba(20, 27, 31, .06), 0 8px 18px rgba(20, 27, 31, .09), 0 24px 48px rgba(20, 27, 31, .12);
+
+  /* Asymmetric motion choreography (Emil Kowalski + Apple HIG) */
+  --dur-micro: 100ms;
+  --dur-enter: 240ms;
+  --dur-exit: 180ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* 5-tier Z-index stack */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-popover: 200;
+  --z-overlay: 300;
+  --z-toast: 400;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #13171A;
+    --surface-raised: #1B2126;
+    --surface-sunken: #0D1012;
+    --border: #2D363D;
+    --border-strong: #74838E;
+    --ink: #E6ECEF;
+    --ink-muted: #ACB9C2;
+    --ink-inverse: #13171A;
+    --accent: #7AC4E6;
+    --on-accent: #13171A;
+    --accent-tint: #152C38;
+    --accent-inverse: #1B658A;
+    --link: #89CCE9;
+    --focus: #7AC4E6;
+    --success: #6CD4BF;
+    --success-tint: #112C27;
+    --warning: #E5BD67;
+    --warning-tint: #30250E;
+    --danger: #F5A6BC;
+    --danger-tint: #361923;
+    --bevel-top: inset 0 1px 0 rgba(255, 255, 255, .06);
+    --shadow-press: inset 0 1px 0 rgba(255, 255, 255, .10), 0 2px 0 rgba(0, 0, 0, .55);
+    --shadow-press-accent: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 0 #4489A8;
+    --shadow-1: var(--bevel-top), 0 1px 2px rgba(0, 0, 0, .35), 0 4px 10px rgba(0, 0, 0, .28), 0 12px 28px rgba(0, 0, 0, .22);
+    --shadow-2: var(--bevel-top), 0 2px 4px rgba(0, 0, 0, .42), 0 8px 18px rgba(0, 0, 0, .36), 0 18px 36px rgba(0, 0, 0, .30);
+    --shadow-3: var(--bevel-top), 0 4px 8px rgba(0, 0, 0, .50), 0 14px 28px rgba(0, 0, 0, .45), 0 28px 56px rgba(0, 0, 0, .40);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: #13171A;
+  --surface-raised: #1B2126;
+  --surface-sunken: #0D1012;
+  --border: #2D363D;
+  --border-strong: #74838E;
+  --ink: #E6ECEF;
+  --ink-muted: #ACB9C2;
+  --ink-inverse: #13171A;
+  --accent: #7AC4E6;
+  --on-accent: #13171A;
+  --accent-tint: #152C38;
+  --accent-inverse: #1B658A;
+  --link: #89CCE9;
+  --focus: #7AC4E6;
+  --success: #6CD4BF;
+  --success-tint: #112C27;
+  --warning: #E5BD67;
+  --warning-tint: #30250E;
+  --danger: #F5A6BC;
+  --danger-tint: #361923;
+  --bevel-top: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --shadow-press: inset 0 1px 0 rgba(255, 255, 255, .10), 0 2px 0 rgba(0, 0, 0, .55);
+  --shadow-press-accent: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 0 #4489A8;
+  --shadow-1: var(--bevel-top), 0 1px 2px rgba(0, 0, 0, .35), 0 4px 10px rgba(0, 0, 0, .28), 0 12px 28px rgba(0, 0, 0, .22);
+  --shadow-2: var(--bevel-top), 0 2px 4px rgba(0, 0, 0, .42), 0 8px 18px rgba(0, 0, 0, .36), 0 18px 36px rgba(0, 0, 0, .30);
+  --shadow-3: var(--bevel-top), 0 4px 8px rgba(0, 0, 0, .50), 0 14px 28px rgba(0, 0, 0, .45), 0 28px 56px rgba(0, 0, 0, .40);
+  color-scheme: dark;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
