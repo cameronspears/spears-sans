@@ -198,7 +198,158 @@ def apply_geist_round_dots(font: TTFont) -> int:
     return count
 
 
+def _lerp(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def _quad_eval(p0: tuple[float, float], c: tuple[float, float], p1: tuple[float, float], t: float) -> tuple[float, float]:
+    u = 1.0 - t
+    return (
+        u * u * p0[0] + 2.0 * u * t * c[0] + t * t * p1[0],
+        u * u * p0[1] + 2.0 * u * t * c[1] + t * t * p1[1],
+    )
+
+
+def _quad_arc_len(p0: tuple[float, float], c: tuple[float, float], p1: tuple[float, float], t0: float = 0.0, t1: float = 1.0, steps: int = 10) -> float:
+    prev = _quad_eval(p0, c, p1, t0)
+    total = 0.0
+    for k in range(1, steps + 1):
+        pt = _quad_eval(p0, c, p1, t0 + (t1 - t0) * (k / steps))
+        total += math.hypot(pt[0] - prev[0], pt[1] - prev[1])
+        prev = pt
+    return total
+
+
+def _quad_t_for_arc_from_start(p0: tuple[float, float], c: tuple[float, float], p1: tuple[float, float], target: float) -> float:
+    lo, hi = 0.0, 1.0
+    for _ in range(14):
+        mid = (lo + hi) * 0.5
+        if _quad_arc_len(p0, c, p1, 0.0, mid, 8) < target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) * 0.5
+
+
+def _quad_t_for_arc_from_end(p0: tuple[float, float], c: tuple[float, float], p1: tuple[float, float], target: float) -> float:
+    lo, hi = 0.0, 1.0
+    for _ in range(14):
+        mid = (lo + hi) * 0.5
+        if _quad_arc_len(p0, c, p1, mid, 1.0, 8) > target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) * 0.5
+
+
+def _contour_to_segments(pts: list[tuple[float, float]], flgs: list[bool]) -> list[tuple]:
+    """Decompose a TrueType contour into explicit ('line', p0, p1) and ('quad', p0, c, p1) segments."""
+    n = len(pts)
+    if n < 2:
+        return []
+    # Find first on-curve point (or synthesize midpoint if all points are off-curve).
+    first_on = next((i for i, f in enumerate(flgs) if f), None)
+    if first_on is None:
+        segs = []
+        for i in range(n):
+            c = pts[i]
+            p0 = _lerp(pts[(i - 1) % n], c, 0.5)
+            p1 = _lerp(c, pts[(i + 1) % n], 0.5)
+            segs.append(("quad", p0, c, p1))
+        return segs
+
+    ordered_pts = pts[first_on:] + pts[:first_on]
+    ordered_flgs = flgs[first_on:] + flgs[:first_on]
+    segs: list[tuple] = []
+    cur = ordered_pts[0]
+    i = 1
+    while i < n:
+        if ordered_flgs[i]:
+            nxt = ordered_pts[i]
+            if math.hypot(nxt[0] - cur[0], nxt[1] - cur[1]) > 1e-3:
+                segs.append(("line", cur, nxt))
+            cur = nxt
+            i += 1
+        else:
+            c = ordered_pts[i]
+            if i + 1 < n and ordered_flgs[i + 1]:
+                nxt = ordered_pts[i + 1]
+                segs.append(("quad", cur, c, nxt))
+                cur = nxt
+                i += 2
+            elif i + 1 < n:
+                mid = _lerp(c, ordered_pts[i + 1], 0.5)
+                segs.append(("quad", cur, c, mid))
+                cur = mid
+                i += 1
+            else:
+                # Last point is off-curve; closes back to ordered_pts[0]
+                segs.append(("quad", cur, c, ordered_pts[0]))
+                cur = ordered_pts[0]
+                i += 1
+    if math.hypot(ordered_pts[0][0] - cur[0], ordered_pts[0][1] - cur[1]) > 1e-3:
+        segs.append(("line", cur, ordered_pts[0]))
+    return segs
+
+
+def _seg_len(seg: tuple) -> float:
+    if seg[0] == "line":
+        return math.hypot(seg[2][0] - seg[1][0], seg[2][1] - seg[1][1])
+    return _quad_arc_len(seg[1], seg[2], seg[3])
+
+
+def _seg_end_vec(seg: tuple) -> tuple[float, float]:
+    """Vector pointing backwards from the end of seg along its tangent."""
+    if seg[0] == "line":
+        return (seg[1][0] - seg[2][0], seg[1][1] - seg[2][1])
+    return (seg[2][0] - seg[3][0], seg[2][1] - seg[3][1])
+
+
+def _seg_start_vec(seg: tuple) -> tuple[float, float]:
+    """Vector pointing forwards from the start of seg along its tangent."""
+    if seg[0] == "line":
+        return (seg[2][0] - seg[1][0], seg[2][1] - seg[1][1])
+    return (seg[2][0] - seg[1][0], seg[2][1] - seg[1][1])
+
+
+def _trim_seg(seg: tuple, d_start: float, d_end: float) -> tuple:
+    """Trim d_start from the start and d_end from the end of a line or quad using exact de Casteljau."""
+    if seg[0] == "line":
+        p0, p1 = seg[1], seg[2]
+        L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if L < 1e-6:
+            return seg
+        t0 = d_start / L if d_start > 0 else 0.0
+        t1 = 1.0 - (d_end / L) if d_end > 0 else 1.0
+        return ("line", _lerp(p0, p1, t0), _lerp(p0, p1, t1))
+
+    p0, c, p1 = seg[1], seg[2], seg[3]
+    if d_start > 0:
+        t = _quad_t_for_arc_from_start(p0, c, p1, d_start)
+        q0 = _lerp(p0, c, t)
+        q1 = _lerp(c, p1, t)
+        p0 = _lerp(q0, q1, t)
+        c = q1
+    if d_end > 0:
+        t = _quad_t_for_arc_from_end(p0, c, p1, d_end)
+        q0 = _lerp(p0, c, t)
+        q1 = _lerp(c, p1, t)
+        p1 = _lerp(q0, q1, t)
+        c = q0
+    return ("quad", p0, c, p1)
+
+
+def _intersect_lines(p1: tuple[float, float], v1: tuple[float, float], p2: tuple[float, float], v2: tuple[float, float]) -> tuple[float, float] | None:
+    denom = v1[0] * v2[1] - v1[1] * v2[0]
+    if abs(denom) < 1e-6:
+        return None
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    t = (dx * v2[1] - dy * v2[0]) / denom
+    return (p1[0] + t * v1[0], p1[1] + t * v1[1])
+
+
 def round_exterior_corners(font: TTFont, radius: float) -> int:
+    """Round convex exterior corners using true de Casteljau Bézier subdivision and G1-continuous fillets."""
     if radius <= 0:
         return 0
     glyf = font["glyf"]
@@ -208,55 +359,97 @@ def round_exterior_corners(font: TTFont, radius: float) -> int:
         if glyph.numberOfContours <= 0 or glyph.isComposite():
             continue
         coords, end_pts, flags = glyph.getCoordinates(glyf)
-        new_coords, new_flags, new_end_pts = [], [], []
+        new_coords: list[tuple[int, int]] = []
+        new_flags: list[int] = []
+        new_end_pts: list[int] = []
         start = 0
         for end in end_pts:
-            pts = list(coords[start : end + 1])
-            flgs = list(flags[start : end + 1])
-            n = len(pts)
-            if n < 3:
+            pts = [(float(p[0]), float(p[1])) for p in coords[start : end + 1]]
+            flgs = [bool(fl & 1) for fl in flags[start : end + 1]]
+            segs = _contour_to_segments(pts, flgs)
+            m = len(segs)
+            if m < 2:
                 for p, fl in zip(pts, flgs):
                     new_coords.append((round(p[0]), round(p[1])))
-                    new_flags.append(int(fl) & 1)
+                    new_flags.append(1 if fl else 0)
                 new_end_pts.append(len(new_coords) - 1)
                 start = end + 1
                 continue
-            for i in range(n):
-                curr = pts[i]
-                if not bool(flgs[i] & 1):
-                    new_coords.append((round(curr[0]), round(curr[1])))
-                    new_flags.append(0)
+
+            lens = [_seg_len(s) for s in segs]
+            # Decide fillet distance d at each vertex i (junction between segs[i-1] and segs[i]).
+            d_at = [0.0] * m
+            for i in range(m):
+                s_in = segs[(i - 1) % m]
+                s_out = segs[i]
+                l_in, l_out = lens[(i - 1) % m], lens[i]
+                if l_in < 8.0 or l_out < 8.0:
                     continue
-                prev_pt, next_pt = pts[(i - 1) % n], pts[(i + 1) % n]
-                prev_on, next_on = bool(flgs[(i - 1) % n] & 1), bool(flgs[(i + 1) % n] & 1)
-                vx1, vy1 = prev_pt[0] - curr[0], prev_pt[1] - curr[1]
-                vx2, vy2 = next_pt[0] - curr[0], next_pt[1] - curr[1]
-                len1, len2 = math.hypot(vx1, vy1), math.hypot(vx2, vy2)
-                if len1 < 8 or len2 < 8:
-                    new_coords.append((round(curr[0]), round(curr[1])))
-                    new_flags.append(1)
+                vx1, vy1 = _seg_end_vec(s_in)
+                vx2, vy2 = _seg_start_vec(s_out)
+                lv1, lv2 = math.hypot(vx1, vy1), math.hypot(vx2, vy2)
+                if lv1 < 1e-4 or lv2 < 1e-4:
                     continue
-                cos_theta = (vx1 * vx2 + vy1 * vy2) / (len1 * len2)
+                cos_theta = max(-1.0, min(1.0, (vx1 * vx2 + vy1 * vy2) / (lv1 * lv2)))
                 cross = vx1 * vy2 - vy1 * vx2
+                # Convex exterior corner (not already smooth/tangent-continuous).
                 if cross > 0 and cos_theta > -0.82:
-                    d = min(
-                        radius,
-                        len1 * (0.32 if prev_on else 0.20),
-                        len2 * (0.32 if next_on else 0.20),
-                    )
+                    d = min(radius, l_in * 0.42, l_out * 0.42)
                     if d >= 3.0:
-                        new_coords.append((round(curr[0] + (vx1 / len1) * d), round(curr[1] + (vy1 / len1) * d)))
-                        new_flags.append(1)
-                        new_coords.append((round(curr[0]), round(curr[1])))
-                        new_flags.append(0)
-                        new_coords.append((round(curr[0] + (vx2 / len2) * d), round(curr[1] + (vy2 / len2) * d)))
-                        new_flags.append(1)
-                        rounded += 1
-                        continue
-                new_coords.append((round(curr[0]), round(curr[1])))
-                new_flags.append(1)
+                        d_at[i] = d
+
+            # Trim every segment once using the exact fillet distances at its start and end.
+            trimmed = [_trim_seg(segs[i], d_at[i], d_at[(i + 1) % m]) for i in range(m)]
+
+            # Emit trimmed segments + G1-continuous quadratic fillets at rounded corners.
+            out_pts: list[tuple[int, int]] = []
+            out_flgs: list[int] = []
+
+            def emit_on(pt: tuple[float, float]) -> None:
+                ip = (round(pt[0]), round(pt[1]))
+                if out_pts and out_flgs[-1] == 1 and out_pts[-1] == ip:
+                    return
+                out_pts.append(ip)
+                out_flgs.append(1)
+
+            def emit_off(pt: tuple[float, float]) -> None:
+                out_pts.append((round(pt[0]), round(pt[1])))
+                out_flgs.append(0)
+
+            for i in range(m):
+                s_prev = trimmed[(i - 1) % m]
+                s_curr = trimmed[i]
+                if d_at[i] > 0:
+                    p_in = s_prev[2] if s_prev[0] == "line" else s_prev[3]
+                    p_out = s_curr[1]
+                    orig_corner = segs[i][1]
+                    # Tangent vectors pointing forward at p_in and backward at p_out.
+                    vin = _seg_end_vec(s_prev)
+                    t_in = (-vin[0], -vin[1])
+                    t_out = _seg_start_vec(s_curr)
+                    k = _intersect_lines(p_in, t_in, p_out, t_out)
+                    if k is None or math.hypot(k[0] - orig_corner[0], k[1] - orig_corner[1]) > d_at[i] * 1.5:
+                        k = orig_corner
+                    emit_on(p_in)
+                    emit_off(k)
+                    emit_on(p_out)
+                    rounded += 1
+                else:
+                    emit_on(s_curr[1])
+
+                if s_curr[0] == "quad":
+                    emit_off(s_curr[2])
+
+            # Avoid duplicate closing point if last matches first on-curve point.
+            if len(out_pts) > 1 and out_flgs[0] == 1 and out_flgs[-1] == 1 and out_pts[0] == out_pts[-1]:
+                out_pts.pop()
+                out_flgs.pop()
+
+            new_coords.extend(out_pts)
+            new_flags.extend(out_flgs)
             new_end_pts.append(len(new_coords) - 1)
             start = end + 1
+
         glyph.coordinates = GlyphCoordinates(new_coords)
         glyph.flags = bytearray(new_flags)
         glyph.endPtsOfContours = new_end_pts
