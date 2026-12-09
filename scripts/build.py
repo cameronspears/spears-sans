@@ -250,6 +250,7 @@ def transplant_glyph(
     target_ymin: int | None = None,
     target_ymax: int | None = None,
     optical_shift_x: int = 0,
+    target_descender: int | None = None,
 ) -> None:
     src_glyph_set = src_font.getGlyphSet()
     src_adv, _ = src_font["hmtx"][src_gname]
@@ -295,6 +296,12 @@ def transplant_glyph(
         tpen2 = TransformPen(pen2, (scale, 0, 0, scale_y, dx, dy))
         src_glyph_set[src_gname].draw(tpen2)
         glyph = pen2.glyph()
+        glyph.recalcBounds(dst_font["glyf"])
+
+    if target_descender is not None and glyph.numberOfContours > 0 and glyph.yMin < 0:
+        # Only the part below the baseline moves, so the tail ends where the native descenders do.
+        k = target_descender / glyph.yMin
+        glyph.coordinates = GlyphCoordinates([(x, round(y * k) if y < 0 else y) for x, y in glyph.coordinates])
         glyph.recalcBounds(dst_font["glyf"])
 
     dst_font["glyf"][dst_gname] = glyph
@@ -1229,7 +1236,7 @@ def build_weight(
     o_lsb, _, _, o_ymin, o_ymax = _glyph_metrics(geist, "O")
     n_lsb, _, _, _, _ = _glyph_metrics(geist, "n")
     lo_lsb, lo_rsb, _, _, _ = _glyph_metrics(geist, "o")
-    _, _, _, _, p_ymax = _glyph_metrics(geist, "p")
+    _, _, _, p_ymin, p_ymax = _glyph_metrics(geist, "p")
     e8_lsb, e8_rsb, _, _, _ = _glyph_metrics(geist, "8")
 
 
@@ -1241,7 +1248,7 @@ def build_weight(
         "J": dict(scale=cap_scale, target_lsb=round(o_lsb * 0.90), target_rsb=round(h_rsb * 0.85), target_ymin=o_ymin, target_ymax=cap_ymax),
         "Q": dict(scale=cap_scale, target_lsb=o_lsb, target_rsb=12, target_ymax=o_ymax),
         "l": dict(scale=asc_scale, target_lsb=n_lsb, target_rsb=round(lo_rsb * 0.68), target_ymin=0, target_ymax=cap_ymax),
-        "q": dict(scale=x_scale, target_lsb=lo_lsb, target_rsb=-16, target_ymax=p_ymax),
+        "q": dict(scale=x_scale, target_lsb=lo_lsb, target_rsb=-16, target_ymax=p_ymax, target_descender=p_ymin),
         "0": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.15), target_ymin=o_ymin, target_ymax=o_ymax),
         "1": dict(scale=cap_scale, target_lsb=round(e8_lsb * 0.95), target_rsb=round(h_rsb * 1.05), target_ymin=0, target_ymax=cap_ymax),
         "6": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.05), target_ymin=o_ymin, target_ymax=o_ymax),
