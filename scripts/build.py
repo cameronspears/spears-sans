@@ -146,27 +146,58 @@ def transplant_glyph(
     dst_gname: str,
     scale: float,
     fixed_advance: int | None = None,
+    target_lsb: int | None = None,
+    target_rsb: int | None = None,
+    target_ymin: int | None = None,
+    target_ymax: int | None = None,
+    optical_shift_x: int = 0,
 ) -> None:
     src_glyph_set = src_font.getGlyphSet()
     src_adv, _ = src_font["hmtx"][src_gname]
 
+    # First pass: measure raw scaled bounds.
     pen = TTGlyphPen(dst_font.getGlyphSet())
     tpen = TransformPen(pen, (scale, 0, 0, scale, 0, 0))
     src_glyph_set[src_gname].draw(tpen)
     glyph = pen.glyph()
     glyph.recalcBounds(dst_font["glyf"])
 
+    # Compute optional vertical optical alignment (overshoot matching).
+    scale_y = scale
+    dy = 0.0
+    if glyph.numberOfContours != 0:
+        cur_h = glyph.yMax - glyph.yMin
+        if target_ymin is not None and target_ymax is not None and cur_h > 0:
+            scale_y = scale * ((target_ymax - target_ymin) / cur_h)
+            dy = target_ymin - (glyph.yMin * (scale_y / scale))
+        elif target_ymax is not None:
+            dy = target_ymax - glyph.yMax
+        elif target_ymin is not None:
+            dy = target_ymin - glyph.yMin
+
+    # Re-draw if vertical alignment changed.
+    if abs(scale_y - scale) > 1e-6 or abs(dy) > 0.5:
+        pen_v = TTGlyphPen(dst_font.getGlyphSet())
+        tpen_v = TransformPen(pen_v, (scale, 0, 0, scale_y, 0, dy))
+        src_glyph_set[src_gname].draw(tpen_v)
+        glyph = pen_v.glyph()
+        glyph.recalcBounds(dst_font["glyf"])
+
+    # Compute horizontal placement (sidebearings or tabular centering).
+    glyph_w = glyph.xMax - glyph.xMin if glyph.numberOfContours != 0 else 0
     if fixed_advance is not None:
-        glyph_w = glyph.xMax - glyph.xMin
-        dx = round((fixed_advance - glyph_w) / 2.0) - glyph.xMin
+        dx = round((fixed_advance - glyph_w) / 2.0) - glyph.xMin + optical_shift_x
         adv = fixed_advance
+    elif target_lsb is not None and target_rsb is not None:
+        dx = target_lsb - glyph.xMin
+        adv = target_lsb + glyph_w + target_rsb
     else:
         dx = 0
         adv = round(src_adv * scale)
 
     if dx != 0:
         pen2 = TTGlyphPen(dst_font.getGlyphSet())
-        tpen2 = TransformPen(pen2, (scale, 0, 0, scale, dx, 0))
+        tpen2 = TransformPen(pen2, (scale, 0, 0, scale_y, dx, dy))
         src_glyph_set[src_gname].draw(tpen2)
         glyph = pen2.glyph()
         glyph.recalcBounds(dst_font["glyf"])
@@ -174,6 +205,121 @@ def transplant_glyph(
     dst_font["glyf"][dst_gname] = glyph
     lsb = glyph.xMin if glyph.numberOfContours != 0 else 0
     dst_font["hmtx"][dst_gname] = (adv, lsb)
+
+
+def _glyph_metrics(font: TTFont, ch: str) -> tuple[int, int, int, int, int]:
+    """Return (lsb, rsb, adv, yMin, yMax) for a character in font."""
+    gn = font.getBestCmap()[ord(ch)]
+    g = font["glyf"][gn]
+    g.recalcBounds(font["glyf"])
+    adv, lsb = font["hmtx"][gn]
+    rsb = adv - g.xMax
+    return lsb, rsb, adv, g.yMin, g.yMax
+
+
+def refine_gpos_kerning(font: TTFont, swapped_glyphs: set[str], custom_pairs: dict[tuple[str, str], int]) -> tuple[int, int]:
+    """Remove stale Geist kerning pairs touching swapped glyphs and add optically calibrated PairPos Format 1 kerns."""
+    if "GPOS" not in font:
+        return 0, 0
+    from fontTools.ttLib.tables import otTables
+
+    gpos = font["GPOS"].table
+    glyph_order = set(font.getGlyphOrder())
+    removed = 0
+
+    # 1. Strip swapped glyphs from existing kern lookups so stale Geist kerns (e.g. TJ = -120) never fire.
+    kern_lookup_indices: set[int] = set()
+    if gpos.FeatureList:
+        for rec in gpos.FeatureList.FeatureRecord:
+            if rec.FeatureTag == "kern":
+                kern_lookup_indices.update(rec.Feature.LookupListIndex)
+
+    for lidx in kern_lookup_indices:
+        lk = gpos.LookupList.Lookup[lidx]
+        for st in lk.SubTable:
+            if st.LookupType != 2 and not hasattr(st, "Format"):
+                continue
+            if st.Format == 1:
+                new_cov = []
+                new_psets = []
+                for g1, pset in zip(st.Coverage.glyphs, st.PairSet):
+                    if g1 in swapped_glyphs:
+                        removed += len(pset.PairValueRecord)
+                        continue
+                    kept = [pv for pv in pset.PairValueRecord if pv.SecondGlyph not in swapped_glyphs]
+                    removed += len(pset.PairValueRecord) - len(kept)
+                    if kept:
+                        pset.PairValueRecord = kept
+                        pset.PairValueCount = len(kept)
+                        new_cov.append(g1)
+                        new_psets.append(pset)
+                st.Coverage.glyphs = new_cov
+                st.PairSet = new_psets
+                st.PairSetCount = len(new_psets)
+            elif st.Format == 2:
+                # Remove swapped glyphs from Coverage (first glyph) and ClassDef2 (second glyph).
+                before_cov = len(st.Coverage.glyphs)
+                st.Coverage.glyphs = [g for g in st.Coverage.glyphs if g not in swapped_glyphs]
+                removed += before_cov - len(st.Coverage.glyphs)
+                for g in list(st.ClassDef1.classDefs.keys()):
+                    if g in swapped_glyphs:
+                        del st.ClassDef1.classDefs[g]
+                for g in list(st.ClassDef2.classDefs.keys()):
+                    if g in swapped_glyphs:
+                        del st.ClassDef2.classDefs[g]
+                        removed += 1
+
+    # 2. Build a clean PairPos Format 1 subtable for our optically calibrated pairs.
+    by_first: dict[str, list[tuple[str, int]]] = {}
+    for (g1, g2), val in custom_pairs.items():
+        if val != 0 and g1 in glyph_order and g2 in glyph_order:
+            by_first.setdefault(g1, []).append((g2, val))
+
+    if not by_first:
+        return removed, 0
+
+    gid_map = font.getReverseGlyphMap()
+    sorted_first = sorted(by_first.keys(), key=lambda g: gid_map[g])
+
+    st = otTables.PairPos()
+    st.Format = 1
+    st.ValueFormat1 = 4  # XAdvance
+    st.ValueFormat2 = 0
+    st.Coverage = otTables.Coverage()
+    st.Coverage.glyphs = sorted_first
+    st.PairSet = []
+    added = 0
+    for g1 in sorted_first:
+        pset = otTables.PairSet()
+        pset.PairValueRecord = []
+        for g2, val in sorted(by_first[g1], key=lambda x: gid_map[x[0]]):
+            pvr = otTables.PairValueRecord()
+            pvr.SecondGlyph = g2
+            v1 = otTables.ValueRecord()
+            v1.XAdvance = val
+            pvr.Value1 = v1
+            pset.PairValueRecord.append(pvr)
+            added += 1
+        pset.PairValueCount = len(pset.PairValueRecord)
+        st.PairSet.append(pset)
+    st.PairSetCount = len(st.PairSet)
+
+    new_lookup = otTables.Lookup()
+    new_lookup.LookupType = 2
+    new_lookup.LookupFlag = 0
+    new_lookup.SubTable = [st]
+    new_lookup.SubTableCount = 1
+    new_idx = len(gpos.LookupList.Lookup)
+    gpos.LookupList.Lookup.append(new_lookup)
+    gpos.LookupList.LookupCount = len(gpos.LookupList.Lookup)
+
+    if gpos.FeatureList:
+        for rec in gpos.FeatureList.FeatureRecord:
+            if rec.FeatureTag == "kern":
+                rec.Feature.LookupListIndex.append(new_idx)
+                rec.Feature.LookupCount = len(rec.Feature.LookupListIndex)
+
+    return removed, added
 
 
 def apply_geist_round_dots(font: TTFont) -> int:
@@ -503,18 +649,85 @@ def build_weight(geist_vf: TTFont, atk_vf: TTFont, weight: int, style: str) -> N
     atk_w, atk_stem = find_matching_atkinson_weight(atk_vf, geist_stem, cap_scale)
     atk = instantiateVariableFont(atk_vf, {"wght": atk_w}, inplace=False)
 
+    # Measure Geist master reference metrics (Walter Tracy H/O & n/o/8 method) for this weight.
+    h_lsb, h_rsb, _, _, cap_ymax = _glyph_metrics(geist, "H")
+    o_lsb, o_rsb, _, o_ymin, o_ymax = _glyph_metrics(geist, "O")
+    n_lsb, _, _, _, _ = _glyph_metrics(geist, "n")
+    lo_lsb, lo_rsb, _, _, _ = _glyph_metrics(geist, "o")
+    _, _, _, _, p_ymax = _glyph_metrics(geist, "p")
+    e8_lsb, e8_rsb, _, _, _ = _glyph_metrics(geist, "8")
+
     gcmap, acmap = geist.getBestCmap(), atk.getBestCmap()
-    for ch in CAP_AND_FIG_SWAPS:
-        transplant_glyph(atk, acmap[ord(ch)], geist, gcmap[ord(ch)], cap_scale)
-    for ch in ASCENDER_SWAPS:
-        transplant_glyph(atk, acmap[ord(ch)], geist, gcmap[ord(ch)], asc_scale)
-    for ch in XHEIGHT_SWAPS:
-        transplant_glyph(atk, acmap[ord(ch)], geist, gcmap[ord(ch)], x_scale)
+
+    # Optical sidebearing & overshoot targets per transplanted glyph (derived from Geist's H/O/n/o/8).
+    optical_specs: dict[str, dict] = {
+        "I": dict(scale=cap_scale, target_lsb=round(h_lsb * 0.65), target_rsb=round(h_rsb * 0.65), target_ymin=0, target_ymax=cap_ymax),
+        "J": dict(scale=cap_scale, target_lsb=round(o_lsb * 0.90), target_rsb=round(h_rsb * 0.85), target_ymin=o_ymin, target_ymax=cap_ymax),
+        "Q": dict(scale=cap_scale, target_lsb=o_lsb, target_rsb=12, target_ymax=o_ymax),
+        "l": dict(scale=asc_scale, target_lsb=n_lsb, target_rsb=round(lo_rsb * 0.68), target_ymin=0, target_ymax=cap_ymax),
+        "q": dict(scale=x_scale, target_lsb=lo_lsb, target_rsb=-16, target_ymax=p_ymax),
+        "0": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.15), target_ymin=o_ymin, target_ymax=o_ymax),
+        "1": dict(scale=cap_scale, target_lsb=round(e8_lsb * 0.95), target_rsb=round(h_rsb * 1.05), target_ymin=0, target_ymax=cap_ymax),
+        "6": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.05), target_ymin=o_ymin, target_ymax=o_ymax),
+        "9": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.05), target_rsb=round(e8_rsb * 1.15), target_ymin=0, target_ymax=o_ymax),
+    }
+
+    for ch, spec in optical_specs.items():
+        transplant_glyph(atk, acmap[ord(ch)], geist, gcmap[ord(ch)], **spec)
 
     tab_adv, _ = geist["hmtx"]["zero.tf"]
+    tab_specs: dict[str, dict] = {
+        "0": dict(target_ymin=o_ymin, target_ymax=o_ymax, optical_shift_x=0),
+        "1": dict(target_ymin=0, target_ymax=cap_ymax, optical_shift_x=10),
+        "6": dict(target_ymin=o_ymin, target_ymax=o_ymax, optical_shift_x=0),
+        "9": dict(target_ymin=0, target_ymax=o_ymax, optical_shift_x=0),
+    }
     for ch, tf_gname in TABULAR_DIGIT_SWAPS.items():
         if tf_gname in geist["glyf"]:
-            transplant_glyph(atk, acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv)
+            transplant_glyph(atk, acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
+
+    # Optically calibrated GPOS kerning for transplanted glyphs (replaces stale Geist kerns).
+    def gn(c: str) -> str:
+        return gcmap[ord(c)]
+
+    swapped_gnames = {gn(c) for c in optical_specs}
+    custom_kerns: dict[tuple[str, str], int] = {}
+
+    def add_kern(lefts: str, rights: str, val: int) -> None:
+        for lch in lefts:
+            for rch in rights:
+                if ord(lch) in gcmap and ord(rch) in gcmap:
+                    custom_kerns[(gn(lch), gn(rch))] = val
+
+    # J (top-barred): tuck round lowercase under open lower-left; give A slight tuck; keep T/F/V/W/Y collision-free.
+    add_kern("A", "J", -18)
+    add_kern("J", "oacegqd", -16)
+    add_kern("J", "u", -10)
+    add_kern("J", ".,", -30)
+    # Q (sweeping tail): give clearance before right punctuation & descenders.
+    add_kern("Q", ")]}", 24)
+    add_kern("Q", ".,;:", 18)
+    add_kern("Q", "j", 20)
+    # q (angled foot): prevent collision with descenders & closing punctuation.
+    add_kern("q", "pgqyj", 28)
+    add_kern("q", "l", 16)
+    add_kern("q", ")]}", 24)
+    # Proportional figures: harmonize flagged 1 and round 0/6/9 with Geist numerals & punctuation.
+    add_kern("1", "1", -14)
+    add_kern("1", "069", -10)
+    add_kern("069", "1", -8)
+    add_kern("1", "7", -14)
+    add_kern("7", "1", 8)
+    add_kern("1", "4", -10)
+    add_kern("4", "1", -8)
+    add_kern("7", "06", -16)
+    add_kern("7", "9", -10)
+    add_kern("1", ".,", -16)
+    add_kern("0", ".,", -10)
+    add_kern(".,", "0", -10)
+    add_kern("9", ".,", -20)
+
+    removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, custom_kerns)
 
     dots = apply_geist_round_dots(geist)
     corner_r = round(geist_stem * 0.17, 1)
@@ -550,7 +763,7 @@ def build_weight(geist_vf: TTFont, atk_vf: TTFont, weight: int, style: str) -> N
 
     print(
         f"Spears Sans {style:<8} ({weight}): stem={geist_stem:.1f}u <- Atkinson w={atk_w:.1f} ({atk_stem:.1f}u) | "
-        f"corner_r={corner_r}u ({corners} corners, {dots} dots) | tab={tab_adv}u | "
+        f"corner_r={corner_r}u ({corners} corners, {dots} dots) | kern=-{removed_kerns}/+{added_kerns} | tab={tab_adv}u | "
         f"{woff2_path.stat().st_size/1024:.1f} KB woff2 / {ttf_path.stat().st_size/1024:.1f} KB ttf"
     )
 

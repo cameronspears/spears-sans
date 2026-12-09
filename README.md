@@ -50,12 +50,12 @@ Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay
 
 | Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338.4` | `14.6u` | `600u` | `13.6 KB` | `37.3 KB` |
-| `500` | Medium | `108.0u` | `436.3` | `18.4u` | `612u` | `14.3 KB` | `37.4 KB` |
-| `600` | SemiBold | `130.0u` | `548.7` | `22.1u` | `624u` | `14.3 KB` | `37.4 KB` |
-| `700` | Bold | `152.0u` | `681.3` | `25.8u` | `636u` | `14.5 KB` | `37.3 KB` |
+| `400` | Regular | `86.0u` | `338.4` | `14.6u` | `600u` | `13.7 KB` | `36.6 KB` |
+| `500` | Medium | `108.0u` | `436.3` | `18.4u` | `612u` | `14.3 KB` | `36.6 KB` |
+| `600` | SemiBold | `130.0u` | `548.7` | `22.1u` | `624u` | `14.4 KB` | `36.6 KB` |
+| `700` | Bold | `152.0u` | `681.3` | `25.8u` | `636u` | `14.5 KB` | `36.6 KB` |
 
-A two-weight UI setup (`400` + `600`) ships in **27.9 KB total** over the wire.
+A two-weight UI setup (`400` + `600`) ships in **28.1 KB total** over the wire.
 
 ---
 
