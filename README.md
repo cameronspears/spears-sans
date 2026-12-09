@@ -44,7 +44,7 @@ Spears Sans takes the structure of Geist Sans and swaps in the look-alike letter
 
 ## What you get
 
-Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus a variable font that covers every weight from 400 to 700. A typical two-weight setup for an interface is 29.4 KB. The variable font covers everything in 43.1 KB.
+Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus a variable font that covers every weight from 400 to 700. A typical two-weight setup for an interface is 29.4 KB. The variable font covers everything in 43.0 KB.
 
 ## How to get started
 
@@ -107,16 +107,18 @@ Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay c
 
 ### Weights and file sizes
 
-| Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
+| Weight | Style | Geist Stem | Solved Atkinson `wght` (per letter) | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338.4` | `20.6u` | `600u` | `14.4 KB` | `38.6 KB` |
-| `500` | Medium | `108.0u` | `436.3` | `25.9u` | `612u` | `15.0 KB` | `38.7 KB` |
-| `600` | SemiBold | `130.0u` | `548.7` | `31.2u` | `624u` | `15.0 KB` | `38.7 KB` |
-| `700` | Bold | `152.0u` | `681.3` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
-| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.1 KB`** | **`103.1 KB`** |
-| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`48.3 KB`** | **`110.1 KB`** |
+| `400` | Regular | `86.0u` | `338–399` | `20.6u` | `600u` | `14.3 KB` | `38.6 KB` |
+| `500` | Medium | `108.0u` | `436–497` | `25.9u` | `612u` | `15.1 KB` | `38.7 KB` |
+| `600` | SemiBold | `130.0u` | `540–638` | `31.2u` | `624u` | `15.1 KB` | `38.7 KB` |
+| `700` | Bold | `152.0u` | `660–756` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
+| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.0 KB`** | **`103.1 KB`** |
+| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`48.5 KB`** | **`110.1 KB`** |
 
-A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.9–17.0 KB` each).
+A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.0 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`16.0–17.0 KB` each).
+
+Each borrowed letter gets its own Atkinson weight, solved so its stroke matches the Geist letter it replaces, at every weight and in both styles: every one lands within 1.7% (it was up to 14% when only `H` was matched).
 
 ### Character changes
 

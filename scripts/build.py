@@ -30,6 +30,7 @@ import urllib.request
 from pathlib import Path
 
 from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, SourceDescriptor
+from fontTools.pens.basePen import BasePen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.subset import Options, Subsetter
@@ -150,19 +151,63 @@ def measure_H_stem(font: TTFont, y_probe: float) -> float:
     return xs[1] - xs[0]
 
 
-def find_matching_atkinson_weight(atk_vf: TTFont, target_stem: float, cap_scale: float) -> tuple[float, float]:
+# Where each borrowed letter's weight is measured: a horizontal cut at this share of cap or x-height, through
+# the first (0) or last (-1) stroke it crosses. Straight letters are cut through a stem, round ones through the
+# side of the bowl. Each borrowed letter is then solved to the stroke of the Geist letter it replaces, at every
+# weight and in both styles. (One H-based match left l, q, 1, 0, 6 and 9 5 to 14% too light.)
+STROKE_PROBES: dict[str, tuple[str, float, int]] = {
+    "I": ("cap", 0.5, 0), "J": ("cap", 0.6, -1), "Q": ("cap", 0.5, 0), "l": ("cap", 0.6, 0), "q": ("x", 0.5, -1),
+    "0": ("cap", 0.5, 0), "1": ("cap", 0.3, 0), "6": ("cap", 0.28, 0), "9": ("cap", 0.72, -1),
+}
+
+
+class _SegmentPen(BasePen):
+    """Flattens an outline into straight segments, for measuring strokes."""
+
+    def __init__(self, glyph_set) -> None:
+        super().__init__(glyph_set)
+        self.segs: list[tuple[tuple[float, float], tuple[float, float]]] = []
+        self.cur = self.start = (0.0, 0.0)
+
+    def _moveTo(self, p) -> None:
+        self.cur = self.start = p
+
+    def _lineTo(self, p) -> None:
+        self.segs.append((self.cur, p))
+        self.cur = p
+
+    def _qCurveToOne(self, c, p) -> None:
+        a = self.cur
+        for i in range(1, 17):
+            t = i / 16
+            self._lineTo(((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * p[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * p[1]))
+
+    def _closePath(self) -> None:
+        if self.cur != self.start:
+            self._lineTo(self.start)
+
+
+def stroke_width(font: TTFont, ch: str, glyph_set=None) -> float:
+    """Width of the probed stroke of `ch` (see STROKE_PROBES), in the font's own units."""
+    ref, frac, which = STROKE_PROBES[ch]
+    y = (font["OS/2"].sCapHeight if ref == "cap" else font["OS/2"].sxHeight) * frac
+    glyph_set = glyph_set or font.getGlyphSet()
+    pen = _SegmentPen(glyph_set)
+    glyph_set[font.getBestCmap()[ord(ch)]].draw(pen)
+    xs = sorted(x1 + (y - y1) / (y2 - y1) * (x2 - x1) for (x1, y1), (x2, y2) in pen.segs if (y1 <= y < y2) or (y2 <= y < y1))
+    return xs[1] - xs[0] if which == 0 else xs[-1] - xs[-2]
+
+
+def solve_atkinson_weight(atk_vf: TTFont, ch: str, target: float, scale: float) -> float:
+    """The Atkinson weight whose `ch` stroke, scaled into Spears units, equals `target`."""
     lo, hi = 200.0, 800.0
     for _ in range(18):
         mid = (lo + hi) / 2.0
-        inst = instantiateVariableFont(atk_vf, {"wght": mid}, inplace=False)
-        stem = measure_H_stem(inst, 140.0) * cap_scale
-        if stem < target_stem:
+        if stroke_width(atk_vf, ch, atk_vf.getGlyphSet(location={"wght": mid})) * scale < target:
             lo = mid
         else:
             hi = mid
-    best_w = (lo + hi) / 2.0
-    inst = instantiateVariableFont(atk_vf, {"wght": best_w}, inplace=False)
-    return best_w, measure_H_stem(inst, 140.0) * cap_scale
+    return (lo + hi) / 2.0
 
 
 def _glyph_metrics(font: TTFont, ch: str) -> tuple[int, int, int, int, int]:
@@ -1178,10 +1223,6 @@ def build_weight(
     asc_scale = gl.yMax / al.yMax
 
     geist_stem = measure_H_stem(geist, 150.0)
-    atk_w, atk_stem = find_matching_atkinson_weight(atk_vf, geist_stem, cap_scale)
-    atk = instantiateVariableFont(atk_vf, {"wght": atk_w}, inplace=False)
-    if italic:
-        shear_glyphs(atk, -ITALIC_TAN, pivot)
 
     # Reference metrics for spacing the borrowed letters (italics are stood upright at this point).
     h_lsb, h_rsb, _, _, cap_ymax = _glyph_metrics(geist, "H")
@@ -1192,7 +1233,7 @@ def build_weight(
     e8_lsb, e8_rsb, _, _, _ = _glyph_metrics(geist, "8")
 
 
-    gcmap, acmap = geist.getBestCmap(), atk.getBestCmap()
+    gcmap, acmap = geist.getBestCmap(), atk_ref.getBestCmap()
 
     # Optical sidebearing & overshoot targets per transplanted glyph (Walter Tracy H/O & n/o/8 method).
     optical_specs: dict[str, dict] = {
@@ -1207,8 +1248,20 @@ def build_weight(
         "9": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.05), target_rsb=round(e8_rsb * 1.15), target_ymin=0, target_ymax=o_ymax),
     }
 
+    # Solve each borrowed letter's Atkinson weight against the Geist letter it replaces (measured before any swap).
+    atk_weights = {ch: solve_atkinson_weight(atk_vf, ch, stroke_width(geist, ch), spec["scale"]) for ch, spec in optical_specs.items()}
+    atk_at: dict[float, TTFont] = {}
+
+    def atk_for(ch: str) -> TTFont:
+        w = round(atk_weights[ch], 1)
+        if w not in atk_at:
+            atk_at[w] = instantiateVariableFont(atk_vf, {"wght": w}, inplace=False)
+            if italic:
+                shear_glyphs(atk_at[w], -ITALIC_TAN, pivot)
+        return atk_at[w]
+
     for ch, spec in optical_specs.items():
-        transplant_glyph(atk, acmap[ord(ch)], geist, gcmap[ord(ch)], **spec)
+        transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, gcmap[ord(ch)], **spec)
 
     tab_adv, _ = geist["hmtx"]["zero.tf"]
     tab_specs: dict[str, dict] = {
@@ -1219,7 +1272,7 @@ def build_weight(
     }
     for ch, tf_gname in TABULAR_DIGIT_SWAPS.items():
         if tf_gname in geist["glyf"]:
-            transplant_glyph(atk, acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
+            transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
 
     def gn(c: str) -> str:
         return gcmap[ord(c)]
@@ -1284,7 +1337,7 @@ def build_weight(
     (DOCS_FONTS_DIR / f"{stem}.woff2").write_bytes(woff2_path.read_bytes())
 
     print(
-        f"Spears Sans {style:<15} ({weight}): stem={geist_stem:.1f}u <- Atk w={atk_w:.1f} ({atk_stem:.1f}u) | "
+        f"Spears Sans {style:<15} ({weight}): stem={geist_stem:.1f}u <- Atk w={min(atk_weights.values()):.0f}-{max(atk_weights.values()):.0f} | "
         f"r={corner_r}u ({corners}c, {dots}d, {ui_syms}sym, {case_cnt}case) | kern=-{removed_kerns}/+{added_kerns} | "
         f"{woff2_path.stat().st_size/1024:.1f} KB woff2 / {ttf_path.stat().st_size/1024:.1f} KB ttf"
     )
