@@ -18,69 +18,39 @@
 
 # Spears Sans
 
-**Sharp Swiss geometry. Unmistakable look-alikes. Subtle tactile warmth.**
+Spears Sans is a typeface for screens where a misread character costs you something – a wrong price, a wrong order ID, a wrong trade. It looks like a sharp, modern Swiss sans. It reads like a font built for legibility. You don't have to pick one.
 
-Spears Sans is an open-source UI typeface designed for interfaces where speed, visual polish, and zero-mistake legibility all matter at once — dashboards, price tables, trading tools, and dense web apps.
+## Why it exists
 
-It combines three ideas into one cohesive font:
+Most UI fonts look great until you're squinting at `Il1O0` in a support ticket at 2am. Fonts built for legibility fix that, but they can look out of place in a modern product.
 
-1. **Geist Sans's crisp structure** — tight, modern Swiss proportions and clean rhythm across UI copy and headings.
-2. **Atkinson Hyperlegible's unmistakable characters** — the classic look-alike traps (`I l 1`, `O 0`, `6 9`, `Q J`, `q`) are transplanted from Atkinson Hyperlegible Next and **mathematically stem-matched** using Atkinson's continuous variable weight axis, so they never look heavier or shorter than the letters next to them.
-3. **Warm, tactile corner softness** — circular dots on `i`, `j`, and punctuation, plus true de Casteljau quadratic-Bézier subdivision and tangent-continuous (G1) corner fillets on outer corners only (keeping inner junctions sharp so small numbers never blur, and curved ends like `g`, `s`, `a`, `c`, `e`, `3`, and `5` smooth with zero kinks).
+Spears Sans takes the structure of Geist Sans and swaps in the look-alike letters from Atkinson Hyperlegible Next. Smashing two fonts together usually gives you a ransom note, so every borrowed letter is reweighted and resized to match the letters next to it, at every weight.
 
----
+## What makes it different
 
-## Why not just mix two fonts?
+- **Look-alikes you can't mix up** - `I` has serifs, `l` has a tail, `1` has a flag, and `0` has a slash. `6`, `9`, `J`, and `q` get the same treatment.
 
-Naive font merges look like a ransom note. Measuring both source fonts at weight `400` explains why:
+- **No ransom-note effect** - Borrowed letters match Geist's cap height and stroke thickness exactly, so nothing looks heavier or shorter than its neighbors.
 
-| Property | Geist Sans (400) | Atkinson Next (400) | Spears Sans (400) |
-| --- | --- | --- | --- |
-| Cap height | `710u` | `668u` *(6.3% shorter)* | **`710u`** *(exact match)* |
-| Vertical stem (`H`) | `86.0u` | `99.9u` scaled *(16% heavier)* | **`86.0u`** *(Atkinson solved at `wght=338.4`, 0.0% error)* |
-| Look-alike clarity (`Il1 O0 69`) | Minimal | High | **High** |
-| Tabular numerals (`tnum`) | `600u` | `648u` | **`600u`** *(swapped digits centered to the unit)* |
-| Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`20.6u`** *(0.24× stem thickness)* |
+- **A little warmth** - Dots are round and outer corners are softly rounded. Inner corners stay sharp, so small numbers don't blur.
 
-Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay optically unified from `12px` captions to `72px` headlines.
+- **Numbers that line up** - Tabular figures keep price columns aligned to the pixel.
 
----
+- **Punctuation that fits** - Colons, dashes, and brackets move up to sit centered next to numbers and capitals, so `12:30` looks right without any extra work.
 
-## Weights & Optical Spec
+- **Keyboard symbols built in** - `⌘ ⇧ ⌥ ⌃ ⏎ ⌫ ✓ ✕` match the font's weight, so your command palette doesn't fall back to a system font.
 
-| Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338.4` | `20.6u` | `600u` | `14.4 KB` | `38.6 KB` |
-| `500` | Medium | `108.0u` | `436.3` | `25.9u` | `612u` | `15.0 KB` | `38.7 KB` |
-| `600` | SemiBold | `130.0u` | `548.7` | `31.2u` | `624u` | `15.0 KB` | `38.7 KB` |
-| `700` | Bold | `152.0u` | `681.3` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
-| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.1 KB`** | **`103.1 KB`** |
-| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`46.3 KB`** | **`106.4 KB`** |
+- **Real italics** - They're drawn, not slanted by the browser.
 
-A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.4–16.3 KB` each).
+## What you get
 
----
+Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus a variable font that covers every weight from 400 to 700. A typical two-weight setup for an interface is 29.4 KB. The variable font covers everything in 43.1 KB.
 
-## Character Recipe
+## How to get started
 
-| Character(s) | What changed | Why |
-| --- | --- | --- |
-| `I`, `l`, `1` | Serifed `I`, curved-tail `l`, flagged & footed `1` | Eliminates the #1 sans-serif reading error |
-| `0` vs `O` | Clean diagonal slash on `0`; open Geist `O` | Instant separation in IDs, codes, and prices |
-| `6`, `9` | Open counters and angled tails | Readable at a glance in dense price tables |
-| `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Never confused with `O`, `I`, or `l` |
-| `q` | Subtle angled foot | Breaks mirror symmetry with `p`, `b`, and `d` |
-| `0.tf`, `1.tf`, `6.tf`, `9.tf` | Centered inside Geist's exact `tnum` width | Keeps `tabular-nums` columns aligned to the subpixel |
-| `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + smooth G1 Bézier outer corners | Softens cold Swiss geometry without losing crispness |
-| `12:30`, `400-700`, `(100%)` | Case-sensitive punctuation (`case`) + automatic `calt` | Automatically lifts `:`, `-`, `–`, `—`, and brackets to cap center next to digits & uppercase |
-| `⌘`, `⇧`, `⌥`, `⌃`, `⏎`, `⌫`, `✓`, `✕` | Weight-matched native UI & macOS keycap symbols | Zero system-font fallback in command palettes and status pills |
-| `Italic` (400–700) | Atkinson Italic look-alikes + -12° Swiss slant | Real italics without synthetic browser slanting |
+Try the [live demo](https://cameronspears.github.io/spears-sans/), then pick your setup below.
 
----
-
-## Quick Start
-
-### Desktop (macOS / Windows / Linux)
+### Desktop (macOS, Windows, and Linux)
 Download the `.ttf` files from [`fonts/desktop/`](fonts/desktop/) and install them with Font Book (macOS) or your system font manager.
 
 ### Next.js (`next/font/local`)
@@ -115,7 +85,55 @@ body {
 
 ---
 
-## Rebuilding & Customizing
+## Technical details
+
+This part is for type nerds. Skip it if you only want to use the font.
+
+### How the two fonts are matched
+
+Measuring both source fonts at weight `400` shows why a plain merge looks wrong:
+
+| Property | Geist Sans (400) | Atkinson Next (400) | Spears Sans (400) |
+| --- | --- | --- | --- |
+| Cap height | `710u` | `668u` *(6.3% shorter)* | **`710u`** *(exact match)* |
+| Vertical stem (`H`) | `86.0u` | `99.9u` scaled *(16% heavier)* | **`86.0u`** *(Atkinson solved at `wght=338.4`, 0.0% error)* |
+| Look-alike clarity (`Il1 O0 69`) | Minimal | High | **High** |
+| Tabular numerals (`tnum`) | `600u` | `648u` | **`600u`** *(swapped digits centered to the unit)* |
+| Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`20.6u`** *(0.24× stem thickness)* |
+
+Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay optically unified from `12px` captions to `72px` headlines.
+
+Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay consistent from `12px` captions to `72px` headlines.
+
+### Weights and file sizes
+
+| Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `400` | Regular | `86.0u` | `338.4` | `20.6u` | `600u` | `14.4 KB` | `38.6 KB` |
+| `500` | Medium | `108.0u` | `436.3` | `25.9u` | `612u` | `15.0 KB` | `38.7 KB` |
+| `600` | SemiBold | `130.0u` | `548.7` | `31.2u` | `624u` | `15.0 KB` | `38.7 KB` |
+| `700` | Bold | `152.0u` | `681.3` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
+| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.1 KB`** | **`103.1 KB`** |
+| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`46.3 KB`** | **`106.4 KB`** |
+
+A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.4–16.3 KB` each).
+
+### Character changes
+
+| Character(s) | What changed | Why |
+| --- | --- | --- |
+| `I`, `l`, `1` | Serifed `I`, curved-tail `l`, flagged & footed `1` | Eliminates the #1 sans-serif reading error |
+| `0` vs `O` | Clean diagonal slash on `0`; open Geist `O` | Instant separation in IDs, codes, and prices |
+| `6`, `9` | Open counters and angled tails | Readable at a glance in dense price tables |
+| `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Never confused with `O`, `I`, or `l` |
+| `q` | Subtle angled foot | Breaks mirror symmetry with `p`, `b`, and `d` |
+| `0.tf`, `1.tf`, `6.tf`, `9.tf` | Centered inside Geist's exact `tnum` width | Keeps `tabular-nums` columns aligned to the subpixel |
+| `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + smooth G1 Bézier outer corners | Softens cold Swiss geometry without losing crispness |
+| `12:30`, `400-700`, `(100%)` | Case-sensitive punctuation (`case`) + automatic `calt` | Automatically lifts `:`, `-`, `–`, `—`, and brackets to cap center next to digits & uppercase |
+| `⌘`, `⇧`, `⌥`, `⌃`, `⏎`, `⌫`, `✓`, `✕` | Weight-matched native UI & macOS keycap symbols | Zero system-font fallback in command palettes and status pills |
+| `Italic` (400–700) | Atkinson Italic look-alikes + -12° Swiss slant | Real italics without synthetic browser slanting |
+
+### How to rebuild or customize it
 
 Everything in this repo is generated reproducibly by [`scripts/build.py`](scripts/build.py). Want sharper corners, rounder corners, or a different set of swapped letters? Edit the constants in `scripts/build.py` and run:
 
@@ -129,10 +147,10 @@ The script automatically downloads the official open-source Geist Sans and Atkin
 
 ---
 
-## License & Attribution
+## License
 
-Spears Sans is released under the **SIL Open Font License, Version 1.1** ([`OFL.txt`](OFL.txt)). You can use, embed, modify, and redistribute it freely in personal and commercial projects.
+Spears Sans is open source under the **SIL Open Font License, Version 1.1** ([`OFL.txt`](OFL.txt)). You can use it, change it, and ship it in personal or commercial work.
 
-Built with gratitude on top of two extraordinary open-source typefaces:
-- **[Geist](https://vercel.com/font)** — Copyright 2023 Vercel Inc. (SIL OFL 1.1)
-- **[Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont)** — Copyright 2024 Braille Institute of America, Inc. (SIL OFL 1.1)
+It's built on two open-source typefaces, which use the same license:
+- **[Geist](https://vercel.com/font)** - Copyright 2023 Vercel Inc. (SIL OFL 1.1)
+- **[Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont)** - Copyright 2024 Braille Institute of America, Inc. (SIL OFL 1.1)
