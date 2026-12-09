@@ -439,46 +439,44 @@ def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: f
         return (round(x), round(y))
 
     # 1. Single continuous CW outer silhouette (Y-up: CW arc has negative sweep -270°).
-    pen.moveTo(xform((cx - a + hs, cy + a + hs)))
-    pen.lineTo(xform((cx + a - hs, cy + a + hs)))
-    pen.lineTo(xform((cx + a - hs, cy + c)))
-    # Top-right loop: 180° -> 90° -> 0° -> -90° (sweep -270°)
+    # Horizontal bars are 0.88x vertical thickness to compensate for the horizontal-vertical optical illusion.
+    hs_v = hs
+    hs_h = hs * 0.88
+    pen.moveTo(xform((cx - a + hs_v, cy + a + hs_h)))
+    pen.lineTo(xform((cx + a - hs_v, cy + a + hs_h)))
+    pen.lineTo(xform((cx + a - hs_v, cy + c)))
     for off, end in _arc_quad_segments(cx + c, cy + c, r_out, 180.0, -270.0, 6):
         pen.qCurveTo(xform(off), xform(end))
-    pen.lineTo(xform((cx + a + hs, cy + a - hs)))
-    pen.lineTo(xform((cx + a + hs, cy - a + hs)))
-    pen.lineTo(xform((cx + c, cy - a + hs)))
-    # Bottom-right loop: 90° -> 0° -> -90° -> -180° (sweep -270°)
+    pen.lineTo(xform((cx + a + hs_v, cy + a - hs_h)))
+    pen.lineTo(xform((cx + a + hs_v, cy - a + hs_h)))
+    pen.lineTo(xform((cx + c, cy - a + hs_h)))
     for off, end in _arc_quad_segments(cx + c, cy - c, r_out, 90.0, -270.0, 6):
         pen.qCurveTo(xform(off), xform(end))
-    pen.lineTo(xform((cx + a - hs, cy - a - hs)))
-    pen.lineTo(xform((cx - a + hs, cy - a - hs)))
-    pen.lineTo(xform((cx - a + hs, cy - c)))
-    # Bottom-left loop: 0° -> -90° -> -180° -> -270° (sweep -270°)
+    pen.lineTo(xform((cx + a - hs_v, cy - a - hs_h)))
+    pen.lineTo(xform((cx - a + hs_v, cy - a - hs_h)))
+    pen.lineTo(xform((cx - a + hs_v, cy - c)))
     for off, end in _arc_quad_segments(cx - c, cy - c, r_out, 0.0, -270.0, 6):
         pen.qCurveTo(xform(off), xform(end))
-    pen.lineTo(xform((cx - a - hs, cy - a + hs)))
-    pen.lineTo(xform((cx - a - hs, cy + a - hs)))
-    pen.lineTo(xform((cx - c, cy + a - hs)))
-    # Top-left loop: -90° -> -180° -> -270° -> -360° (sweep -270°)
+    pen.lineTo(xform((cx - a - hs_v, cy - a + hs_h)))
+    pen.lineTo(xform((cx - a - hs_v, cy + a - hs_h)))
+    pen.lineTo(xform((cx - c, cy + a - hs_h)))
     for off, end in _arc_quad_segments(cx - c, cy + c, r_out, -90.0, -270.0, 6):
         pen.qCurveTo(xform(off), xform(end))
     pen.closePath()
 
     # 2. Central square hole (CCW in Y-up)
-    pen.moveTo(xform((cx - a + hs, cy - a + hs)))
-    pen.lineTo(xform((cx + a - hs, cy - a + hs)))
-    pen.lineTo(xform((cx + a - hs, cy + a - hs)))
-    pen.lineTo(xform((cx - a + hs, cy + a - hs)))
+    pen.moveTo(xform((cx - a + hs_v, cy - a + hs_h)))
+    pen.lineTo(xform((cx + a - hs_v, cy - a + hs_h)))
+    pen.lineTo(xform((cx + a - hs_v, cy + a - hs_h)))
+    pen.lineTo(xform((cx - a + hs_v, cy + a - hs_h)))
     pen.closePath()
 
     # 3. Four corner-loop holes (CCW in Y-up: positive +270° sweep + inner 90° corner)
     holes = [
-        # (loop_cx, loop_cy, start_deg, corner_pt)
-        (cx + c, cy + c, -90.0, (cx + a + hs, cy + a + hs)),  # top-right: -90° -> 0° -> 90° -> 180°
-        (cx - c, cy + c, 0.0,   (cx - a - hs, cy + a + hs)),  # top-left: 0° -> 90° -> 180° -> 270°
-        (cx - c, cy - c, 90.0,  (cx - a - hs, cy - a - hs)),  # bottom-left: 90° -> 180° -> 270° -> 360°
-        (cx + c, cy - c, 180.0, (cx + a + hs, cy - a - hs)),  # bottom-right: 180° -> 270° -> 360° -> 450°
+        (cx + c, cy + c, -90.0, (cx + a + hs_v, cy + a + hs_h)),
+        (cx - c, cy + c, 0.0,   (cx - a - hs_v, cy + a + hs_h)),
+        (cx - c, cy - c, 90.0,  (cx - a - hs_v, cy - a - hs_h)),
+        (cx + c, cy - c, 180.0, (cx + a + hs_v, cy - a - hs_h)),
     ]
     for lcx, lcy, sdeg, corner in holes:
         srad = math.radians(sdeg)
@@ -1018,6 +1016,209 @@ def round_exterior_corners(
     return rounded, recorded_mask
 
 
+def _contour_polyline(coords, flags, steps: int = 6) -> list[tuple[float, float]]:
+    """Expand a single TrueType contour (with quadratic Beziers) into a dense polyline."""
+    pts = [(float(p[0]), float(p[1])) for p in coords]
+    flgs = [bool(f & 1) for f in flags]
+    n = len(pts)
+    if n < 2:
+        return pts
+    first_on = next((i for i, f in enumerate(flgs) if f), None)
+    if first_on is None:
+        poly: list[tuple[float, float]] = []
+        for i in range(n):
+            c = pts[i]
+            p0 = _lerp(pts[(i - 1) % n], c, 0.5)
+            p1 = _lerp(c, pts[(i + 1) % n], 0.5)
+            for k in range(steps):
+                poly.append(_quad_eval(p0, c, p1, k / steps))
+        return poly
+    pts = pts[first_on:] + pts[:first_on]
+    flgs = flgs[first_on:] + flgs[:first_on]
+    poly = [pts[0]]
+    cur = pts[0]
+    i = 1
+    while i < n:
+        if flgs[i]:
+            poly.append(pts[i])
+            cur = pts[i]
+            i += 1
+        else:
+            c = pts[i]
+            if i + 1 < n and flgs[i + 1]:
+                nxt = pts[i + 1]
+                i += 2
+            elif i + 1 < n:
+                nxt = _lerp(c, pts[i + 1], 0.5)
+                i += 1
+            else:
+                nxt = pts[0]
+                i += 1
+            for k in range(1, steps + 1):
+                poly.append(_quad_eval(cur, c, nxt, k / steps))
+            cur = nxt
+    return poly
+
+
+def _glyph_edge_profile(font: TTFont, gname: str, ys: list[float]) -> tuple[list[float | None], list[float | None]]:
+    """Compute leftmost and rightmost outline x-coordinates of `gname` at each scanline y in `ys`."""
+    glyf = font["glyf"]
+    g = glyf[gname]
+    if g.numberOfContours <= 0 or g.isComposite():
+        return [None] * len(ys), [None] * len(ys)
+    coords, end_pts, flags = g.getCoordinates(glyf)
+    polys: list[list[tuple[float, float]]] = []
+    start = 0
+    for end in end_pts:
+        polys.append(_contour_polyline(coords[start : end + 1], flags[start : end + 1], steps=6))
+        start = end + 1
+    lefts: list[float | None] = []
+    rights: list[float | None] = []
+    for y in ys:
+        xmin: float | None = None
+        xmax: float | None = None
+        for poly in polys:
+            m = len(poly)
+            for j in range(m):
+                x1, y1 = poly[j]
+                x2, y2 = poly[(j + 1) % m]
+                if (y1 <= y < y2) or (y2 <= y < y1):
+                    t = (y - y1) / (y2 - y1)
+                    x = x1 + t * (x2 - x1)
+                    if xmin is None or x < xmin:
+                        xmin = x
+                    if xmax is None or x > xmax:
+                        xmax = x
+        lefts.append(xmin)
+        rights.append(xmax)
+    return lefts, rights
+
+
+def _optical_pair_distance(
+    rA: list[float | None],
+    lB: list[float | None],
+    advA: float,
+    kern: float,
+    weights: list[float],
+    p: float = 2.0,
+) -> tuple[float, float]:
+    """iKern-inspired inverse-power weighted optical distance and raw minimum horizontal gap."""
+    num = 0.0
+    den = 0.0
+    min_gap = 1e9
+    for ra, lb, w in zip(rA, lB, weights):
+        if ra is None or lb is None:
+            continue
+        gap = (advA + kern + lb) - ra
+        if gap < min_gap:
+            min_gap = gap
+        eff = max(8.0, gap)
+        num += w * (eff ** (-p))
+        den += w
+    if den <= 0.0:
+        return 1e9, 1e9
+    return (num / den) ** (-1.0 / p), min_gap
+
+
+def compute_optical_kerns(font: TTFont, swapped_chars: list[str]) -> dict[tuple[str, str], int]:
+    """
+    Solve GPOS kerning for every pair touching `swapped_chars` using 2D contour negative-space
+    equalization calibrated to Geist's own master pairs (HH, HO, nn, no, 88).
+    """
+    cmap = font.getBestCmap()
+    hmtx = font["hmtx"]
+    cap = float(font["OS/2"].sCapHeight or 710)
+    xh = float(font["OS/2"].sxHeight or 530)
+
+    ys = [-150.0 + i * ((cap + 150.0) / 21.0) for i in range(22)]
+    band_w = [0.55 if y < 0 else (1.25 if 0 <= y <= xh else 1.0) for y in ys]
+
+    partner_chars = list(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz"
+        "0123456789"
+        ".,:;!?()[]{}-/"
+    )
+    all_chars = sorted(set(swapped_chars + partner_chars))
+    profiles: dict[str, tuple[list[float | None], list[float | None], float]] = {}
+    for ch in all_chars:
+        cp = ord(ch)
+        if cp not in cmap:
+            continue
+        gn = cmap[cp]
+        l_prof, r_prof = _glyph_edge_profile(font, gn, ys)
+        adv, _ = hmtx[gn]
+        profiles[ch] = (l_prof, r_prof, float(adv))
+
+    def pair_opt(c1: str, c2: str, k: float = 0.0) -> tuple[float, float]:
+        _, r1, adv1 = profiles[c1]
+        l2, _, _ = profiles[c2]
+        return _optical_pair_distance(r1, l2, adv1, k, band_w)
+
+    cap_target = (pair_opt("H", "O")[0] + pair_opt("H", "H")[0]) * 0.5
+    low_target = (pair_opt("n", "o")[0] + pair_opt("n", "n")[0]) * 0.5
+    mix_target = (cap_target + low_target) * 0.5
+    fig_target = pair_opt("8", "8")[0]
+    min_safe = max(28.0, pair_opt("H", "O")[1] * 0.42)
+
+    caps_set = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    lows_set = set("abcdefghijklmnopqrstuvwxyz")
+    figs_set = set("0123456789")
+    punct_set = set(".,:;!?()[]{}-/")
+    swap_set = set(swapped_chars)
+
+    kerns: dict[tuple[str, str], int] = {}
+    for c1 in all_chars:
+        if c1 not in profiles:
+            continue
+        for c2 in all_chars:
+            if c2 not in profiles:
+                continue
+            if c1 not in swap_set and c2 not in swap_set:
+                continue
+            if c1 in punct_set and c2 in punct_set:
+                continue
+            if c1 in figs_set and (c2 in caps_set or c2 in lows_set):
+                continue
+            if (c1 in caps_set or c1 in lows_set) and c2 in figs_set:
+                continue
+
+            if c1 in figs_set and c2 in figs_set:
+                target = fig_target
+            elif c1 in caps_set and c2 in caps_set:
+                target = cap_target
+            elif c1 in lows_set and c2 in lows_set:
+                target = low_target
+            elif c1 in punct_set or c2 in punct_set:
+                target = mix_target * 0.92
+            else:
+                target = mix_target
+
+            base_opt, _ = pair_opt(c1, c2, 0.0)
+            if base_opt > 1e8:
+                continue
+
+            lo, hi = -46.0, 46.0
+            for _ in range(12):
+                mid = (lo + hi) * 0.5
+                d_opt, _ = pair_opt(c1, c2, mid)
+                if d_opt < target:
+                    lo = mid
+                else:
+                    hi = mid
+            k = (lo + hi) * 0.5
+
+            _, g_min = pair_opt(c1, c2, k)
+            if g_min < min_safe:
+                k += (min_safe - g_min)
+
+            k_int = int(round(max(-46.0, min(46.0, k)) / 2.0) * 2)
+            if abs(k_int) >= 6:
+                kerns[(cmap[ord(c1)], cmap[ord(c2)])] = k_int
+
+    return kerns
+
+
 # ---------------------------------------------------------------------------
 # GPOS Kerning cleanup & optical pair tuning
 # ---------------------------------------------------------------------------
@@ -1281,44 +1482,6 @@ def build_weight(
         if tf_gname in geist["glyf"]:
             transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
 
-    def gn(c: str) -> str:
-        return gcmap[ord(c)]
-
-    swapped_gnames = {gn(c) for c in optical_specs}
-    custom_kerns: dict[tuple[str, str], int] = {}
-
-    def add_kern(lefts: str, rights: str, val: int) -> None:
-        for lch in lefts:
-            for rch in rights:
-                if ord(lch) in gcmap and ord(rch) in gcmap:
-                    custom_kerns[(gn(lch), gn(rch))] = val
-
-    add_kern("A", "J", -18)
-    add_kern("J", "oacegqd", -16)
-    add_kern("J", "u", -10)
-    add_kern("J", ".,", -30)
-    add_kern("Q", ")]}", 24)
-    add_kern("Q", ".,;:", 18)
-    add_kern("Q", "j", 20)
-    add_kern("q", "pgqyj", 28)
-    add_kern("q", "l", 16)
-    add_kern("q", ")]}", 24)
-    add_kern("1", "1", -14)
-    add_kern("1", "069", -10)
-    add_kern("069", "1", -8)
-    add_kern("1", "7", -14)
-    add_kern("7", "1", 8)
-    add_kern("1", "4", -10)
-    add_kern("4", "1", -8)
-    add_kern("7", "06", -16)
-    add_kern("7", "9", -10)
-    add_kern("1", ".,", -16)
-    add_kern("0", ".,", -10)
-    add_kern(".,", "0", -10)
-    add_kern("9", ".,", -20)
-
-    removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, custom_kerns)
-
     dots = apply_geist_round_dots(geist)
     ui_syms = add_ui_symbols(geist, geist_stem)
     case_cnt = add_case_and_calt(geist)
@@ -1327,6 +1490,13 @@ def build_weight(
     corners, mask = round_exterior_corners(geist, corner_r, corner_mask=corner_mask)
     if italic:
         shear_glyphs(geist, ITALIC_TAN, pivot)
+
+    # Solve 2D contour-distance optical kerning on final rounded (and italic-sheared) outlines.
+    swapped_chars = list(optical_specs.keys())
+    swapped_gnames = {gcmap[ord(c)] for c in swapped_chars}
+    optical_kerns = compute_optical_kerns(geist, swapped_chars)
+    removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, optical_kerns)
+
     set_font_names(geist, style, weight, italic=italic)
     subset_font(geist)
 
