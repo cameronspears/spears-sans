@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/specimen-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/specimen-light.png" />
+  <img alt="Spears Sans type specimen showing Regular, Medium, SemiBold, and Bold weights, hyperlegible look-alike characters (Il1 O0 69 QJ q), circular dots, and aligned tabular numbers" src="./assets/specimen-light.png" />
+</picture>
+
 # Spears Sans
 
 **Sharp Swiss geometry. Unmistakable look-alikes. Subtle tactile warmth.**
