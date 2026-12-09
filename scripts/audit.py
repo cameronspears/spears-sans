@@ -70,10 +70,13 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
     f = TTFont(path)
     cmap = f.getBestCmap()
 
-    # 1. OpenType features
+    # 1. OpenType features (and verify FeatureList is sorted alphabetically for HarfBuzz binary search!)
     gsub_feats = set()
     if "GSUB" in f and f["GSUB"].table.FeatureList:
-        gsub_feats = {r.FeatureTag for r in f["GSUB"].table.FeatureList.FeatureRecord}
+        tags = [r.FeatureTag for r in f["GSUB"].table.FeatureList.FeatureRecord]
+        if tags != sorted(tags):
+            errs.append(f"{path.name}: GSUB FeatureList is NOT sorted alphabetically ({tags})")
+        gsub_feats = set(tags)
     missing_feats = REQUIRED_GSUB - gsub_feats
     if missing_feats:
         errs.append(f"{path.name}: missing GSUB features {sorted(missing_feats)}")

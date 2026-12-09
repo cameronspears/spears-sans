@@ -868,22 +868,44 @@ def add_case_and_calt(font: TTFont) -> int:
         lk_calt.SubTableCount = len(calt_subtables)
         calt_lidx = add_lookup(lk_calt)
 
-        frec = otTables.FeatureRecord()
-        frec.FeatureTag = "calt"
-        frec.Feature = otTables.Feature()
-        frec.Feature.FeatureParams = None
-        frec.Feature.LookupListIndex = [calt_lidx]
-        frec.Feature.LookupCount = 1
-        fidx = len(gsub.FeatureList.FeatureRecord)
-        gsub.FeatureList.FeatureRecord.append(frec)
-        gsub.FeatureList.FeatureCount = len(gsub.FeatureList.FeatureRecord)
-        for srec in gsub.ScriptList.ScriptRecord:
-            if srec.Script.DefaultLangSys:
-                srec.Script.DefaultLangSys.FeatureIndex.append(fidx)
-                srec.Script.DefaultLangSys.FeatureCount = len(srec.Script.DefaultLangSys.FeatureIndex)
-            for lrec in srec.Script.LangSysRecord:
-                lrec.LangSys.FeatureIndex.append(fidx)
-                lrec.LangSys.FeatureCount = len(lrec.LangSys.FeatureIndex)
+        # Wire into BOTH `calt` and `rclt` (Required Contextual Alternates):
+        # Chrome/Blink disables `calt` whenever CSS `letter-spacing` is non-zero (e.g. -0.02em on headings),
+        # whereas `rclt` is required by OpenType and always runs regardless of letter-spacing!
+        for tag in ("calt", "rclt"):
+            frec = otTables.FeatureRecord()
+            frec.FeatureTag = tag
+            frec.Feature = otTables.Feature()
+            frec.Feature.FeatureParams = None
+            frec.Feature.LookupListIndex = [calt_lidx]
+            frec.Feature.LookupCount = 1
+            fidx = len(gsub.FeatureList.FeatureRecord)
+            gsub.FeatureList.FeatureRecord.append(frec)
+            gsub.FeatureList.FeatureCount = len(gsub.FeatureList.FeatureRecord)
+            for srec in gsub.ScriptList.ScriptRecord:
+                if srec.Script.DefaultLangSys:
+                    srec.Script.DefaultLangSys.FeatureIndex.append(fidx)
+                    srec.Script.DefaultLangSys.FeatureCount = len(srec.Script.DefaultLangSys.FeatureIndex)
+                for lrec in srec.Script.LangSysRecord:
+                    lrec.LangSys.FeatureIndex.append(fidx)
+                    lrec.LangSys.FeatureCount = len(lrec.LangSys.FeatureIndex)
+
+    # OpenType requires FeatureList.FeatureRecord to be sorted alphabetically by FeatureTag;
+    # HarfBuzz/Chrome binary-search FeatureList, so an unsorted `calt` at the end is never found!
+    old_recs = list(gsub.FeatureList.FeatureRecord)
+    order = sorted(range(len(old_recs)), key=lambda i: old_recs[i].FeatureTag)
+    old_to_new = {old_i: new_i for new_i, old_i in enumerate(order)}
+    gsub.FeatureList.FeatureRecord = [old_recs[i] for i in order]
+    for srec in gsub.ScriptList.ScriptRecord:
+        if srec.Script.DefaultLangSys:
+            srec.Script.DefaultLangSys.FeatureIndex = sorted(
+                old_to_new[i] for i in srec.Script.DefaultLangSys.FeatureIndex
+            )
+            srec.Script.DefaultLangSys.FeatureCount = len(srec.Script.DefaultLangSys.FeatureIndex)
+        for lrec in srec.Script.LangSysRecord:
+            lrec.LangSys.FeatureIndex = sorted(
+                old_to_new[i] for i in lrec.LangSys.FeatureIndex
+            )
+            lrec.LangSys.FeatureCount = len(lrec.LangSys.FeatureIndex)
 
     return len(case_map)
 
@@ -1521,7 +1543,7 @@ def set_font_names(font: TTFont, style_name: str, weight_value: int, italic: boo
 
 def subset_font(font: TTFont) -> None:
     opts = Options()
-    opts.layout_features = ["kern", "tnum", "pnum", "liga", "frac", "case", "calt", "mark", "mkmk"]
+    opts.layout_features = ["kern", "tnum", "pnum", "liga", "frac", "case", "calt", "rclt", "mark", "mkmk"]
     opts.name_IDs = ["*"]
     opts.name_languages = ["*"]
     opts.hinting = True
