@@ -599,22 +599,103 @@ def add_ui_symbols(font: TTFont, stem: float) -> int:
     return added
 
 
+def align_operators_and_quotes(font: TTFont) -> int:
+    """
+    Foundry optical alignment pass (Inter / SF Pro / Karen Cheng rules):
+    1. Center math & comparison operators (+, −, =, ×, ±, ≈, ≠, <, >, ≤, ≥) on the optical
+       figure axis (capHeight/2 - 10u = 345u) so `+$10,096.21`, `2×4`, and `1 + 2 = 3` align.
+    2. Align closing smart quotes (’, ”) to the exact top line of opening smart quotes (‘, “).
+    3. Fix `¥` negative sidebearings (-6/-6 -> +32/+32) so `¥1,000` never crowds `1`.
+    """
+    cmap = font.getBestCmap()
+    glyf = font["glyf"]
+    hmtx = font["hmtx"]
+    cap = float(font["OS/2"].sCapHeight or 710)
+    target_op_mid = cap * 0.5 - 10.0  # 345u: 10u optical gravity below mathematical cap center
+    adjusted = 0
+
+    def shift_glyph(gname: str, dx: int, dy: int, new_adv: int | None = None) -> None:
+        g = glyf[gname]
+        if g.isComposite():
+            for comp in g.components:
+                if hasattr(comp, "x"):
+                    comp.x += dx
+                if hasattr(comp, "y"):
+                    comp.y += dy
+        elif g.numberOfContours > 0:
+            coords, _, _ = g.getCoordinates(glyf)
+            g.coordinates = GlyphCoordinates([(x + dx, y + dy) for x, y in coords])
+        g.recalcBounds(glyf)
+        adv, lsb = hmtx[gname]
+        hmtx[gname] = (new_adv if new_adv is not None else adv, lsb + dx)
+
+    # 1. Center math & comparison operators on optical figure axis.
+    for ch in ["+", "\u2212", "=", "\u00D7", "\u00B1", "\u2248", "\u2260", "<", ">", "\u2264", "\u2265"]:
+        cp = ord(ch)
+        if cp not in cmap:
+            continue
+        gn = cmap[cp]
+        g = glyf[gn]
+        if g.numberOfContours == 0:
+            continue
+        g.recalcBounds(glyf)
+        cur_mid = (g.yMin + g.yMax) * 0.5
+        dy = round(target_op_mid - cur_mid)
+        if abs(dy) >= 4:
+            shift_glyph(gn, 0, dy)
+            adjusted += 1
+
+    # 2. Match closing smart quotes (’, ”) top line to opening smart quotes (‘, “).
+    for open_ch, close_ch in [("\u2018", "\u2019"), ("\u201C", "\u201D")]:
+        if ord(open_ch) in cmap and ord(close_ch) in cmap:
+            g_open = glyf[cmap[ord(open_ch)]]
+            g_close = glyf[cmap[ord(close_ch)]]
+            g_open.recalcBounds(glyf)
+            g_close.recalcBounds(glyf)
+            dy = g_open.yMax - g_close.yMax
+            if abs(dy) >= 4:
+                shift_glyph(cmap[ord(close_ch)], 0, dy)
+                adjusted += 1
+
+    # 3. Give `¥` clean positive sidebearings (matching $, €, £ rhythm).
+    if ord("\u00A5") in cmap:
+        gn = cmap[ord("\u00A5")]
+        g = glyf[gn]
+        g.recalcBounds(glyf)
+        adv, lsb = hmtx[gn]
+        if lsb < 24:
+            target_sb = 32
+            dx = target_sb - g.xMin
+            new_adv = target_sb + (g.xMax - g.xMin) + target_sb
+            shift_glyph(gn, dx, 0, new_adv=new_adv)
+            adjusted += 1
+
+    return adjusted
+
+
 # ---------------------------------------------------------------------------
 # Case-sensitive punctuation (`case`) + automatic contextual lifting (`calt`)
 # ---------------------------------------------------------------------------
 
 def add_case_and_calt(font: TTFont) -> int:
-    """Create cap-height-centered `.case` punctuation and wire both `case` and automatic `calt` GSUB features."""
+    """
+    Create cap-height-centered `.case` punctuation (supporting BOTH simple & composite glyphs
+    like Geist's round-dot `colon`!) and wire both `case` and automatic `calt` GSUB features:
+    - 12:30, 09:45:00, HEADROOM: LIVE -> raised, tightened `colon.case`
+    - 400-700, 2026–2027, HEADROOM - LIVE -> raised dashes
+    - HEADROOM · SETTINGS, 400 · 86u -> raised interpunct/bullet
+    - (100%), [2026–2027], (ALL CAPS) -> raised brackets & parentheses
+    """
     if "GSUB" not in font:
         return 0
-    cap_mid = (font["OS/2"].sCapHeight or 710) * 0.5
+    cap_mid = (font["OS/2"].sCapHeight or 710) * 0.5  # 355u
     cmap = font.getBestCmap()
     glyf = font["glyf"]
     hmtx = font["hmtx"]
     glyph_order = list(font.getGlyphOrder())
 
-    # Punctuation to lift to cap center when paired with uppercase or numerals.
-    target_chars = [":", "-", "\u2013", "\u2014", "(", ")", "[", "]", "{", "}"]
+    # Punctuation to lift to cap center (with slight optical gravity on colon: cap_mid - 5u = 350u).
+    target_chars = [":", "-", "\u2013", "\u2014", "(", ")", "[", "]", "{", "}", "\u00B7", "\u2022"]
     case_map: dict[str, str] = {}
     for ch in target_chars:
         cp = ord(ch)
@@ -623,23 +704,39 @@ def add_case_and_calt(font: TTFont) -> int:
         base_gn = cmap[cp]
         case_gn = f"{base_gn}.case"
         src = glyf[base_gn]
-        if src.numberOfContours <= 0 or src.isComposite():
+        if src.numberOfContours == 0:
             continue
         src.recalcBounds(glyf)
         cur_mid = (src.yMin + src.yMax) * 0.5
-        dy = round(cap_mid - cur_mid)
+        goal_mid = (cap_mid - 5.0) if ch == ":" else cap_mid
+        dy = round(goal_mid - cur_mid)
         if abs(dy) < 15:
             continue
-        dx = 0
+
         cloned = copy.deepcopy(src)
-        coords, _, _ = cloned.getCoordinates(glyf)
-        cloned.coordinates = GlyphCoordinates([(x + dx, y + dy) for x, y in coords])
+        adv, lsb = hmtx[base_gn]
+        dx = 0
+        new_adv = adv
+        # Tighten colon.case slightly (92/92 -> ~68/68) so 12:30 has crisp Swiss clock rhythm.
+        if ch == ":" and lsb > 72:
+            trim = min(24, lsb - 66)
+            dx = -trim
+            new_adv = adv - 2 * trim
+
+        if cloned.isComposite():
+            for comp in cloned.components:
+                if hasattr(comp, "x"):
+                    comp.x += dx
+                if hasattr(comp, "y"):
+                    comp.y += dy
+        else:
+            coords, _, _ = cloned.getCoordinates(glyf)
+            cloned.coordinates = GlyphCoordinates([(x + dx, y + dy) for x, y in coords])
         cloned.recalcBounds(glyf)
         if case_gn not in glyph_order:
             glyph_order.append(case_gn)
         glyf[case_gn] = cloned
-        adv, lsb = hmtx[base_gn]
-        hmtx[case_gn] = (adv, lsb + dx)
+        hmtx[case_gn] = (new_adv, lsb + dx)
         case_map[base_gn] = case_gn
 
     if not case_map:
@@ -649,7 +746,6 @@ def add_case_and_calt(font: TTFont) -> int:
     gsub = font["GSUB"].table
     gid_map = font.getReverseGlyphMap()
 
-    # Helper to append a Lookup to GSUB and return its index.
     def add_lookup(lk: otTables.Lookup) -> int:
         idx = len(gsub.LookupList.Lookup)
         gsub.LookupList.Lookup.append(lk)
@@ -666,7 +762,6 @@ def add_case_and_calt(font: TTFont) -> int:
     lk_case.SubTableCount = 1
     case_lidx = add_lookup(lk_case)
 
-    # Wire into existing `case` feature (or create one).
     wired_case = False
     for rec in gsub.FeatureList.FeatureRecord:
         if rec.FeatureTag == "case":
@@ -688,29 +783,30 @@ def add_case_and_calt(font: TTFont) -> int:
                 srec.Script.DefaultLangSys.FeatureIndex.append(fidx)
                 srec.Script.DefaultLangSys.FeatureCount = len(srec.Script.DefaultLangSys.FeatureIndex)
 
-    # 2. Automatic `calt` (Chaining Contextual Subst Format 3):
-    #    - Lift `:` between digits (12:30)
-    #    - Lift `-`, `–`, `—` between digits or uppercase (400-700, HEADROOM - LIVE)
+    # 2. Automatic `calt` (Chaining Contextual Subst Format 3) — ON BY DEFAULT in browsers & macOS!
     digits = [cmap[ord(c)] for c in "0123456789" if ord(c) in cmap]
     digits += [g for g in ("zero.tf", "one.tf", "two.tf", "three.tf", "four.tf", "five.tf", "six.tf", "seven.tf", "eight.tf", "nine.tf") if g in gid_map]
     uppers = [cmap[ord(c)] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if ord(c) in cmap]
+    space_g = [cmap[ord(" ")]] if ord(" ") in cmap else []
+    close_triggers = sorted(set(digits + uppers + [cmap[ord(c)] for c in "%$€£¥" if ord(c) in cmap]), key=lambda g: gid_map[g])
     digits_and_uppers = sorted(set(digits + uppers), key=lambda g: gid_map[g])
     digits_sorted = sorted(set(digits), key=lambda g: gid_map[g])
+    uppers_sorted = sorted(set(uppers), key=lambda g: gid_map[g])
 
     def make_cov(glyphs: list[str]) -> otTables.Coverage:
         c = otTables.Coverage()
         c.glyphs = sorted(set(glyphs), key=lambda g: gid_map[g])
         return c
 
-    def make_chain_rule(back: list[str], inp: list[str], look: list[str], sub_lidx: int) -> otTables.ChainContextSubst:
+    def make_chain_rule(back_list: list[list[str]], inp: list[str], look_list: list[list[str]], sub_lidx: int) -> otTables.ChainContextSubst:
         st = otTables.ChainContextSubst()
         st.Format = 3
-        st.BacktrackCoverage = [make_cov(back)]
-        st.BacktrackGlyphCount = 1
+        st.BacktrackCoverage = [make_cov(g) for g in back_list]
+        st.BacktrackGlyphCount = len(back_list)
         st.InputCoverage = [make_cov(inp)]
         st.InputGlyphCount = 1
-        st.LookAheadCoverage = [make_cov(look)]
-        st.LookAheadGlyphCount = 1
+        st.LookAheadCoverage = [make_cov(g) for g in look_list]
+        st.LookAheadGlyphCount = len(look_list)
         slr = otTables.SubstLookupRecord()
         slr.SequenceIndex = 0
         slr.LookupListIndex = sub_lidx
@@ -719,11 +815,33 @@ def add_case_and_calt(font: TTFont) -> int:
         return st
 
     calt_subtables = []
+    # (a) Colon in timestamps (12:30, 09:45:00) and all-caps headers (HEADROOM: LIVE, A:B)
     if cmap.get(ord(":")) in case_map:
-        calt_subtables.append(make_chain_rule(digits_sorted, [cmap[ord(":")]], digits_sorted, case_lidx))
+        col = [cmap[ord(":")]]
+        calt_subtables.append(make_chain_rule([digits_sorted], col, [digits_sorted], case_lidx))
+        calt_subtables.append(make_chain_rule([uppers_sorted], col, [uppers_sorted], case_lidx))
+        if space_g:
+            calt_subtables.append(make_chain_rule([uppers_sorted], col, [space_g, uppers_sorted], case_lidx))
+
+    # (b) Dashes between digits/uppercase (400-700, 2026–2027, HEADROOM - LIVE)
     dash_gns = [cmap[ord(c)] for c in ("-", "\u2013", "\u2014") if ord(c) in cmap and cmap[ord(c)] in case_map]
     if dash_gns:
-        calt_subtables.append(make_chain_rule(digits_and_uppers, dash_gns, digits_and_uppers, case_lidx))
+        calt_subtables.append(make_chain_rule([digits_and_uppers], dash_gns, [digits_and_uppers], case_lidx))
+        if space_g:
+            calt_subtables.append(make_chain_rule([space_g, digits_and_uppers], dash_gns, [space_g, digits_and_uppers], case_lidx))
+
+    # (c) Interpunct & bullet between uppercase/digits (HEADROOM · SETTINGS, 400 · 86u)
+    dot_gns = [cmap[ord(c)] for c in ("\u00B7", "\u2022") if ord(c) in cmap and cmap[ord(c)] in case_map]
+    if dot_gns and space_g:
+        calt_subtables.append(make_chain_rule([space_g, digits_and_uppers], dot_gns, [space_g, digits_and_uppers], case_lidx))
+
+    # (d) Opening/closing parens & brackets wrapping digits or uppercase ((100%), [2026–2027], (ALL CAPS))
+    open_b = [cmap[ord(c)] for c in ("(", "[", "{") if ord(c) in cmap and cmap[ord(c)] in case_map]
+    close_b = [cmap[ord(c)] for c in (")", "]", "}") if ord(c) in cmap and cmap[ord(c)] in case_map]
+    if open_b:
+        calt_subtables.append(make_chain_rule([], open_b, [digits_and_uppers], case_lidx))
+    if close_b:
+        calt_subtables.append(make_chain_rule([close_triggers], close_b, [], case_lidx))
 
     if calt_subtables:
         lk_calt = otTables.Lookup()
@@ -1483,6 +1601,7 @@ def build_weight(
             transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
 
     dots = apply_geist_round_dots(geist)
+    align_operators_and_quotes(geist)
     ui_syms = add_ui_symbols(geist, geist_stem)
     case_cnt = add_case_and_calt(geist)
 

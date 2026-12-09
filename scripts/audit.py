@@ -126,6 +126,50 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
             if exp_max is not None and abs(ymax - exp_max) > 1:
                 errs.append(f"{path.name}: '{ch}' yMax={ymax} != {exp_max}")
 
+    # 6. Strict Foundry QA: colon.case in case+calt, math operator optical center, smart quotes, yen sidebearings.
+    cap_mid = (f["OS/2"].sCapHeight or 710) * 0.5
+    glyf = f["glyf"]
+    hmtx = f["hmtx"]
+    if "GSUB" in f and f["GSUB"].table.FeatureList:
+        gsub = f["GSUB"].table
+        case_map: dict[str, str] = {}
+        for rec in gsub.FeatureList.FeatureRecord:
+            if rec.FeatureTag == "case":
+                for lidx in rec.Feature.LookupListIndex:
+                    for st in gsub.LookupList.Lookup[lidx].SubTable:
+                        if hasattr(st, "mapping"):
+                            case_map.update(st.mapping)
+        colon_gn = cmap.get(ord(":"))
+        if colon_gn not in case_map:
+            errs.append(f"{path.name}: colon missing from GSUB `case` lookup (12:30 will sit too low)")
+        else:
+            cg = glyf[case_map[colon_gn]]
+            cg.recalcBounds(glyf)
+            cmid = (cg.yMin + cg.yMax) * 0.5
+            if abs(cmid - (cap_mid - 5.0)) > 10.0:
+                errs.append(f"{path.name}: colon.case mid={cmid:.1f}u (expected ~{cap_mid - 5.0:.0f}u)")
+
+    for ch in ("+", "\u2212", "=", "\u00D7"):
+        if ord(ch) in cmap:
+            g = glyf[cmap[ord(ch)]]
+            g.recalcBounds(glyf)
+            omid = (g.yMin + g.yMax) * 0.5
+            if abs(omid - (cap_mid - 10.0)) > 12.0:
+                errs.append(f"{path.name}: operator {ch!r} mid={omid:.1f}u (expected ~{cap_mid - 10.0:.0f}u)")
+
+    for o_ch, c_ch in [("\u2018", "\u2019"), ("\u201C", "\u201D")]:
+        if ord(o_ch) in cmap and ord(c_ch) in cmap:
+            go, gc = glyf[cmap[ord(o_ch)]], glyf[cmap[ord(c_ch)]]
+            go.recalcBounds(glyf); gc.recalcBounds(glyf)
+            if abs(go.yMax - gc.yMax) > 4:
+                errs.append(f"{path.name}: smart quotes {o_ch}/{c_ch} top mismatch ({go.yMax} vs {gc.yMax})")
+
+    if ord("\u00A5") in cmap:
+        yen_gn = cmap[ord("\u00A5")]
+        _, yen_lsb = hmtx[yen_gn]
+        if yen_lsb < 20:
+            errs.append(f"{path.name}: yen LSB={yen_lsb}u (too tight, expected >= 20u)")
+
     return errs
 
 
