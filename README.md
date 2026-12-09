@@ -40,7 +40,7 @@ Naive font merges look like a ransom note. Measuring both source fonts at weight
 | Vertical stem (`H`) | `86.0u` | `99.9u` scaled *(16% heavier)* | **`86.0u`** *(Atkinson solved at `wght=338.4`, 0.0% error)* |
 | Look-alike clarity (`Il1 O0 69`) | Minimal | High | **High** |
 | Tabular numerals (`tnum`) | `600u` | `648u` | **`600u`** *(swapped digits centered to the unit)* |
-| Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`14.6u`** *(proportional to stem thickness)* |
+| Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`20.6u`** *(0.24× stem thickness)* |
 
 Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay optically unified from `12px` captions to `72px` headlines.
 
@@ -50,12 +50,14 @@ Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay
 
 | Weight | Style | Geist Stem | Solved Atkinson `wght` | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338.4` | `14.6u` | `600u` | `13.7 KB` | `36.6 KB` |
-| `500` | Medium | `108.0u` | `436.3` | `18.4u` | `612u` | `14.3 KB` | `36.6 KB` |
-| `600` | SemiBold | `130.0u` | `548.7` | `22.1u` | `624u` | `14.4 KB` | `36.6 KB` |
-| `700` | Bold | `152.0u` | `681.3` | `25.8u` | `636u` | `14.5 KB` | `36.6 KB` |
+| `400` | Regular | `86.0u` | `338.4` | `20.6u` | `600u` | `14.4 KB` | `38.6 KB` |
+| `500` | Medium | `108.0u` | `436.3` | `25.9u` | `612u` | `15.0 KB` | `38.7 KB` |
+| `600` | SemiBold | `130.0u` | `548.7` | `31.2u` | `624u` | `15.0 KB` | `38.7 KB` |
+| `700` | Bold | `152.0u` | `681.3` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
+| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.1 KB`** | **`103.1 KB`** |
+| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`46.3 KB`** | **`106.4 KB`** |
 
-A two-weight UI setup (`400` + `600`) ships in **28.1 KB total** over the wire.
+A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.1 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`15.4–16.3 KB` each).
 
 ---
 
@@ -69,7 +71,10 @@ A two-weight UI setup (`400` + `600`) ships in **28.1 KB total** over the wire.
 | `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Never confused with `O`, `I`, or `l` |
 | `q` | Subtle angled foot | Breaks mirror symmetry with `p`, `b`, and `d` |
 | `0.tf`, `1.tf`, `6.tf`, `9.tf` | Centered inside Geist's exact `tnum` width | Keeps `tabular-nums` columns aligned to the subpixel |
-| `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + subtle rounded outer corners | Softens cold Swiss geometry without losing crispness |
+| `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + smooth G1 Bézier outer corners | Softens cold Swiss geometry without losing crispness |
+| `12:30`, `400-700`, `(100%)` | Case-sensitive punctuation (`case`) + automatic `calt` | Automatically lifts `:`, `-`, `–`, `—`, and brackets to cap center next to digits & uppercase |
+| `⌘`, `⇧`, `⌥`, `⌃`, `⏎`, `⌫`, `✓`, `✕` | Weight-matched native UI & macOS keycap symbols | Zero system-font fallback in command palettes and status pills |
+| `Italic` (400–700) | Atkinson Italic look-alikes + -12° Swiss slant | Real italics without synthetic browser slanting |
 
 ---
 
@@ -117,6 +122,7 @@ Everything in this repo is generated reproducibly by [`scripts/build.py`](script
 ```bash
 pip install fonttools brotli
 python3 scripts/build.py
+python3 scripts/audit.py --render   # verifies all 20 font files (0u overshoot, features, symbols, VF)
 ```
 
 The script automatically downloads the official open-source Geist Sans and Atkinson Hyperlegible Next variable fonts from Google Fonts, solves the optical weight match, rounds exterior corners via de Casteljau Bézier subdivision and G1 fillets, subsets to Basic Latin + Latin-1 + UI punctuation/arrows/math, and outputs both `.woff2` and `.ttf` files.

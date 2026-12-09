@@ -29,3 +29,35 @@
   font-style: normal;
   font-display: fallback;
 }
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: fallback;
+}
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-MediumItalic.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: fallback;
+}
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-SemiBoldItalic.woff2') format('woff2');
+  font-weight: 600;
+  font-style: italic;
+  font-display: fallback;
+}
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  font-display: fallback;
+}

@@ -1,0 +1,15 @@
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans[wght].woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: fallback;
+}
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-Italic[wght].woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: fallback;
+}

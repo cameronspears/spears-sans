@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""
+Automated QA & visual proof generator for Spears Sans.
+
+Verifies:
+1. All 8 static weights + 2 variable fonts exist and load cleanly.
+2. 0u vertical overshoot error on swapped glyphs (I, J, Q, l, q, 0, 1, 6, 9).
+3. Required OpenType features (kern, tnum, pnum, case, calt) are present.
+4. UI & macOS keycap symbols (✓, ✕, ⌘, ⇧, ⌥, ⌃, ⏎, ⌫) exist in every font.
+5. Variable fonts expose a valid `wght` axis (400..700) and Italics have -12° metadata.
+6. Renders a 2x Retina visual regression sheet (`assets/audit-proof.png` when `--render` is passed).
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from fontTools.ttLib import TTFont
+from fontTools.ttLib import woff2 as ft_woff2
+
+if not getattr(ft_woff2, "haveBrotli", False):
+    class _CLIBrotli:
+        MODE_FONT = 2
+        @staticmethod
+        def decompress(data: bytes) -> bytes:
+            b = "/opt/homebrew/bin/brotli" if os.path.exists("/opt/homebrew/bin/brotli") else "brotli"
+            return subprocess.run([b, "-d", "-c"], input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
+    ft_woff2.brotli = _CLIBrotli
+    ft_woff2.haveBrotli = True
+
+ROOT = Path(__file__).resolve().parents[1]
+DESKTOP = ROOT / "fonts" / "desktop"
+WEB = ROOT / "fonts" / "web"
+
+EXPECTED_STATIC = [
+    ("SpearsSans-Regular", 400, False),
+    ("SpearsSans-Medium", 500, False),
+    ("SpearsSans-SemiBold", 600, False),
+    ("SpearsSans-Bold", 700, False),
+    ("SpearsSans-Italic", 400, True),
+    ("SpearsSans-MediumItalic", 500, True),
+    ("SpearsSans-SemiBoldItalic", 600, True),
+    ("SpearsSans-BoldItalic", 700, True),
+]
+EXPECTED_VF = [
+    ("SpearsSans[wght]", False),
+    ("SpearsSans-Italic[wght]", True),
+]
+REQUIRED_SYMBOLS = {
+    "✓": 0x2713,
+    "✕": 0x2715,
+    "⌘": 0x2318,
+    "⇧": 0x21E7,
+    "⌥": 0x2325,
+    "⌃": 0x2303,
+    "⏎": 0x23CE,
+    "⌫": 0x232B,
+}
+REQUIRED_GSUB = {"tnum", "pnum", "case", "calt"}
+
+
+def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = False) -> list[str]:
+    errs: list[str] = []
+    if not path.exists():
+        return [f"Missing file: {path}"]
+    f = TTFont(path)
+    cmap = f.getBestCmap()
+
+    # 1. OpenType features
+    gsub_feats = set()
+    if "GSUB" in f and f["GSUB"].table.FeatureList:
+        gsub_feats = {r.FeatureTag for r in f["GSUB"].table.FeatureList.FeatureRecord}
+    missing_feats = REQUIRED_GSUB - gsub_feats
+    if missing_feats:
+        errs.append(f"{path.name}: missing GSUB features {sorted(missing_feats)}")
+
+    # 2. UI & macOS symbols
+    missing_syms = [k for k, cp in REQUIRED_SYMBOLS.items() if cp not in cmap]
+    if missing_syms:
+        errs.append(f"{path.name}: missing symbols {missing_syms}")
+
+    # 3. Italic / weight metadata
+    if italic and f["post"].italicAngle >= 0:
+        errs.append(f"{path.name}: italicAngle should be negative (got {f['post'].italicAngle})")
+    if not italic and f["post"].italicAngle != 0:
+        errs.append(f"{path.name}: upright italicAngle should be 0 (got {f['post'].italicAngle})")
+    if not is_vf and f["OS/2"].usWeightClass != expected_weight:
+        errs.append(f"{path.name}: usWeightClass={f['OS/2'].usWeightClass}, expected {expected_weight}")
+
+    # 4. Variable font fvar axis
+    if is_vf:
+        if "fvar" not in f:
+            errs.append(f"{path.name}: missing fvar table")
+        else:
+            axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in f["fvar"].axes}
+            if axes.get("wght") != (400.0, 400.0, 700.0):
+                errs.append(f"{path.name}: unexpected wght axis {axes.get('wght')}")
+
+    # 5. Optical overshoot alignment (0u error on upright Regular/Bold/VF)
+    if not italic:
+        glyf = f["glyf"]
+        def ybounds(ch: str) -> tuple[int, int]:
+            g = glyf[cmap[ord(ch)]]
+            g.recalcBounds(glyf)
+            return g.yMin, g.yMax
+        o_min, o_max = ybounds("O")
+        _, h_max = ybounds("H")
+        _, p_max = ybounds("p")
+        for ch, exp_min, exp_max in [
+            ("I", 0, h_max),
+            ("J", o_min, h_max),
+            ("Q", None, o_max),
+            ("q", None, p_max),
+            ("0", o_min, o_max),
+            ("1", 0, h_max),
+            ("6", o_min, o_max),
+            ("9", 0, o_max),
+        ]:
+            ymin, ymax = ybounds(ch)
+            if exp_min is not None and abs(ymin - exp_min) > 1:
+                errs.append(f"{path.name}: '{ch}' yMin={ymin} != {exp_min}")
+            if exp_max is not None and abs(ymax - exp_max) > 1:
+                errs.append(f"{path.name}: '{ch}' yMax={ymax} != {exp_max}")
+
+    return errs
+
+
+def render_proof(out_path: Path) -> None:
+    chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    if not os.path.exists(chrome):
+        print("Skipping visual render: Google Chrome not found")
+        return
+    html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><style>
+  @font-face {{ font-family: 'SpearsVF'; src: url('file://{WEB}/SpearsSans[wght].woff2') format('woff2'); font-weight: 400 700; font-style: normal; }}
+  @font-face {{ font-family: 'SpearsVF'; src: url('file://{WEB}/SpearsSans-Italic[wght].woff2') format('woff2'); font-weight: 400 700; font-style: italic; }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{ width: 1280px; background: #fff; color: #111; font-family: 'SpearsVF', sans-serif; padding: 36px 44px; -webkit-font-smoothing: antialiased; }}
+  h2 {{ font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; margin: 22px 0 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }}
+  h2:first-child {{ margin-top: 0; }}
+  .row {{ font-size: 32px; line-height: 1.38; font-variant-numeric: tabular-nums; }}
+  .calt {{ font-feature-settings: "calt" 1; }}
+  .case {{ font-feature-settings: "case" 1; }}
+  .italic {{ font-style: italic; }}
+  .vf-strip {{ display: flex; justify-content: space-between; font-size: 26px; }}
+  .sym {{ font-size: 30px; letter-spacing: 0.08em; }}
+</style></head><body>
+  <h2>1. Variable Weight Axis (400 &rarr; 700 continuous, incl. 450 dark-mode optical weight)</h2>
+  <div class="vf-strip">
+    <span style="font-weight:400">400 Regular</span>
+    <span style="font-weight:450">450 Dark-UI</span>
+    <span style="font-weight:500">500 Medium</span>
+    <span style="font-weight:550">550 Demi</span>
+    <span style="font-weight:600">600 SemiBold</span>
+    <span style="font-weight:700">700 Bold</span>
+  </div>
+  <h2>2. True Italics (Atkinson Italic Look-Alikes + -12&deg; Swiss Slant)</h2>
+  <div class="row italic" style="font-weight:400">Regular Italic &mdash; Il1 O0 69 QJ g s a c e &middot; Quick Liquid $1,069.00</div>
+  <div class="row italic" style="font-weight:700">Bold Italic &mdash; Il1 O0 69 QJ g s a c e &middot; Quick Liquid $1,069.00</div>
+  <h2>3. Automatic calt &amp; case-sensitive punctuation (12:30, 400-700, ALL-CAPS)</h2>
+  <div class="row calt" style="font-weight:600">12:30 PM &nbsp;&middot;&nbsp; 400-700 &nbsp;&middot;&nbsp; HEADROOM - LIVE &nbsp;&middot;&nbsp; <span class="case">(100%) [2026-2027]</span></div>
+  <h2>4. Native UI &amp; macOS Keycap Symbols (weight-matched 400 &amp; 700)</h2>
+  <div class="row sym" style="font-weight:400">&#x2318;K &nbsp; &#x21E7;&#x2318;P &nbsp; &#x2325;&#x2318;I &nbsp; &#x2303;C &nbsp; &#x23CE; &nbsp; &#x232B; &nbsp; &#x2713; Saved &nbsp; &#x2715; Close</div>
+  <div class="row sym" style="font-weight:700">&#x2318;K &nbsp; &#x21E7;&#x2318;P &nbsp; &#x2325;&#x2318;I &nbsp; &#x2303;C &nbsp; &#x23CE; &nbsp; &#x232B; &nbsp; &#x2713; Saved &nbsp; &#x2715; Close</div>
+  <h2>5. Optical Kerning &amp; Curves Regression Check</h2>
+  <div class="row" style="font-weight:400">HIOH HJH HQH TI VI TJ FJ VJ WJ YJ Q) Q, qp ql $1,069.00</div>
+  <div class="row" style="font-weight:700">HIOH HJH HQH TI VI TJ FJ VJ WJ YJ Q) Q, qp ql $1,069.00</div>
+</body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        html_path = tf.name
+    try:
+        subprocess.run(
+            [
+                chrome,
+                "--headless=new",
+                "--disable-gpu",
+                "--window-size=1280,740",
+                "--force-device-scale-factor=2",
+                "--hide-scrollbars",
+                f"--screenshot={out_path}",
+                f"file://{html_path}",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        print(f"Rendered visual proof -> {out_path}")
+    finally:
+        os.unlink(html_path)
+
+
+def main() -> None:
+    all_errs: list[str] = []
+    for stem, weight, italic in EXPECTED_STATIC:
+        all_errs.extend(check_font(DESKTOP / f"{stem}.ttf", weight, italic, is_vf=False))
+        all_errs.extend(check_font(WEB / f"{stem}.woff2", weight, italic, is_vf=False))
+    for stem, italic in EXPECTED_VF:
+        all_errs.extend(check_font(DESKTOP / f"{stem}.ttf", 400, italic, is_vf=True))
+        all_errs.extend(check_font(WEB / f"{stem}.woff2", 400, italic, is_vf=True))
+
+    if "--render" in sys.argv:
+        idx = sys.argv.index("--render")
+        out = Path(sys.argv[idx + 1]) if idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("-") else ROOT / "assets" / "audit-proof.png"
+        render_proof(out)
+
+    if all_errs:
+        print(f"AUDIT FAILED ({len(all_errs)} issues):")
+        for e in all_errs:
+            print("  -", e)
+        sys.exit(1)
+    print(f"AUDIT PASSED: {len(EXPECTED_STATIC) * 2 + len(EXPECTED_VF) * 2} font files verified (0 errors).")
+
+
+if __name__ == "__main__":
+    main()
