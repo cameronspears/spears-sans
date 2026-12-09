@@ -717,13 +717,24 @@ def add_case_and_calt(font: TTFont) -> int:
         adv, lsb = hmtx[base_gn]
         dx = 0
         new_adv = adv
-        # Tighten colon.case slightly (92/92 -> ~68/68) so 12:30 has crisp Swiss clock rhythm.
-        if ch == ":" and lsb > 72:
-            trim = min(24, lsb - 66)
-            dx = -trim
-            new_adv = adv - 2 * trim
 
-        if cloned.isComposite():
+        if ch == ":" and cloned.isComposite() and len(cloned.components) == 2:
+            # Clock/UI colon (SF Pro / Inter style): bring the two dots closer around optical cap center
+            # (~280u center-to-center instead of Geist's wide 372u x-height spread) and keep generous
+            # symmetric sidebearings (~88u) so `12:30` and `14:00` breathe cleanly even in `tnum`.
+            comps = sorted(cloned.components, key=lambda c: getattr(c, "y", 0))
+            low_c, high_c = comps[0], comps[1]
+            cur_span = getattr(high_c, "y", 0) - getattr(low_c, "y", 0)
+            target_span = round(cur_span * 0.76)  # ~282u
+            pull = round((cur_span - target_span) * 0.5)
+            pad = max(0, 88 - lsb)
+            dx = pad
+            new_adv = adv + 2 * pad
+            low_c.x = getattr(low_c, "x", 0) + dx
+            high_c.x = getattr(high_c, "x", 0) + dx
+            low_c.y = getattr(low_c, "y", 0) + dy + pull
+            high_c.y = getattr(high_c, "y", 0) + dy - pull
+        elif cloned.isComposite():
             for comp in cloned.components:
                 if hasattr(comp, "x"):
                     comp.x += dx
@@ -784,8 +795,14 @@ def add_case_and_calt(font: TTFont) -> int:
                 srec.Script.DefaultLangSys.FeatureCount = len(srec.Script.DefaultLangSys.FeatureIndex)
 
     # 2. Automatic `calt` (Chaining Contextual Subst Format 3) — ON BY DEFAULT in browsers & macOS!
+    # Read real `tnum` target glyph names directly from GSUB so calt fires identically with tnum ON or OFF!
     digits = [cmap[ord(c)] for c in "0123456789" if ord(c) in cmap]
-    digits += [g for g in ("zero.tf", "one.tf", "two.tf", "three.tf", "four.tf", "five.tf", "six.tf", "seven.tf", "eight.tf", "nine.tf") if g in gid_map]
+    for rec in gsub.FeatureList.FeatureRecord:
+        if rec.FeatureTag == "tnum":
+            for lidx in rec.Feature.LookupListIndex:
+                for st in gsub.LookupList.Lookup[lidx].SubTable:
+                    if hasattr(st, "mapping"):
+                        digits.extend(st.mapping.values())
     uppers = [cmap[ord(c)] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if ord(c) in cmap]
     space_g = [cmap[ord(" ")]] if ord(" ") in cmap else []
     close_triggers = sorted(set(digits + uppers + [cmap[ord(c)] for c in "%$€£¥" if ord(c) in cmap]), key=lambda g: gid_map[g])
