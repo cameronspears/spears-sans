@@ -8,14 +8,15 @@
 <link rel="icon" href="data:," />
 <link rel="stylesheet" href="./spears-tokens.css" />
 <style>
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Regular.woff2?v=2.4) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Medium.woff2?v=2.4) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBold.woff2?v=2.4) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Bold.woff2?v=2.4) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Italic.woff2?v=2.4) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.4) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.4) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.4) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Regular.woff2?v=2.5) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Medium.woff2?v=2.5) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBold.woff2?v=2.5) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Bold.woff2?v=2.5) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Italic.woff2?v=2.5) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.5) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.5) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.5) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Display"; src: url(./fonts/SpearsDisplay-Regular.woff2?v=2.5) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 
   /* Colour, space, radius, depth and motion all come from spears-tokens.css (Spears System). Layout only here. */
   :root { --gutter:var(--space-4); --rhythm:var(--space-8); --control:48px; }
@@ -104,6 +105,11 @@
 
   /* character set */
   .charset { gap: var(--space-2); font-size: 24px; line-height: 32px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
+
+  /* spears display pairing */
+  .display-pair { display: grid; gap: var(--space-5); padding: var(--space-6); }
+  .display-headline { font-family: "Spears Display", var(--font-sans); font-size: clamp(32px, 5.2vw, 56px); line-height: 0.96; letter-spacing: -0.015em; text-transform: uppercase; text-wrap: balance; }
+  .display-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 
   /* get it */
   .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
@@ -197,7 +203,7 @@
       <li class="feature">
         <div class="glyph" aria-hidden="true">Il1 O0</div>
         <h3>Look-alikes you can't mix up</h3>
-        <p><strong>I</strong> has serifs, <strong>l</strong> has a tail, <strong>1</strong> has a flag, and <strong>0</strong> has a slash. <strong>6</strong>, <strong>9</strong>, <strong>J</strong>, and <strong>q</strong> get the same treatment.</p>
+        <p><strong>I</strong> has serifs, <strong>l</strong> has a tail, <strong>1</strong> has a flag, and <strong>0</strong> is a clean narrow oval. <strong>6</strong>, <strong>9</strong>, <strong>J</strong>, and <strong>q</strong> get the same treatment.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">HIl</div>
@@ -271,6 +277,22 @@
     </div>
   </section>
 
+  <section aria-labelledby="display-heading">
+    <div class="section-head">
+      <h2 id="display-heading">Pair it with Spears Display</h2>
+      <p class="aside">Need loud poster headlines above calm Spears Sans copy? Spears Display is a hand-cut black companion face tuned with the same warm corners, clean narrow zeros, centered colons, and optical kerning.</p>
+    </div>
+    <div class="card display-pair">
+      <div class="display-headline">Built to be clear,<br>designed to stay<br>out of your way.</div>
+      <p class="aside">Headlines grab attention like a poster. Body copy stays calm and effortless to read. Both share the same vertical rhythm, centered 12:30 punctuation, and clean narrow zeros — 29.0 KB for the web.</p>
+      <div class="display-meta">
+        <span>Spears Display · 29.0 KB woff2</span>
+        <span>4,117 optical kerning pairs</span>
+        <span>Free under SIL OFL 1.1</span>
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="get-heading">
     <div class="section-head">
       <h2 id="get-heading">How to get started</h2>
@@ -279,7 +301,8 @@
     <div class="links">
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/desktop">Desktop fonts (.ttf)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/web">Web fonts (.woff2)</a>
-      <a class="go" href="https://github.com/cameronspears/spears-sans/blob/main/css/spears-sans.css">Ready-made CSS</a>
+      <a class="go" href="https://github.com/cameronspears/spears-sans/blob/main/css/spears-sans.css">Spears Sans CSS</a>
+      <a class="go" href="https://github.com/cameronspears/spears-sans/blob/main/css/spears-display.css">Spears Display CSS</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans#readme">Full docs</a>
     </div>
   </section>
@@ -287,7 +310,7 @@
 
 <footer class="wrap">
   <p>Spears Sans is open source under the SIL Open Font License 1.1. You can use it, change it, and ship it in personal or commercial work. Copyright 2026 Cameron Spears.</p>
-  <p>Built on <a href="https://vercel.com/font">Geist</a> by Vercel and <a href="https://www.brailleinstitute.org/freefont">Atkinson Hyperlegible Next</a> by the Braille Institute.</p>
+  <p>Built on <a href="https://vercel.com/font">Geist</a> by Vercel, <a href="https://www.brailleinstitute.org/freefont">Atkinson Hyperlegible Next</a> by the Braille Institute, and <a href="https://fonts.google.com/specimen/Bowlby+One">Bowlby One</a> by Vernon Adams (for Spears Display).</p>
 </footer>
 
 <script>

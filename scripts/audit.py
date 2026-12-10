@@ -118,7 +118,6 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
             ("J", o_min, h_max),
             ("Q", None, o_max),
             ("q", None, p_max),
-            ("0", o_min, o_max),
             ("1", 0, h_max),
             ("6", o_min, o_max),
             ("9", 0, o_max),
@@ -172,6 +171,77 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
         _, yen_lsb = hmtx[yen_gn]
         if yen_lsb < 20:
             errs.append(f"{path.name}: yen LSB={yen_lsb}u (too tight, expected >= 20u)")
+
+    return errs
+
+
+def check_display_font(path: Path) -> list[str]:
+    """Verify Spears Display (desktop TTF + web WOFF2) metrics, clipping, kerning, slashed 0, and centered punctuation."""
+    errs: list[str] = []
+    if not path.exists():
+        return [f"Missing display file: {path}"]
+    f = TTFont(path)
+    cmap = f.getBestCmap()
+    glyf = f["glyf"]
+    hmtx = f["hmtx"]
+    os2 = f["OS/2"]
+
+    if os2.version < 4:
+        errs.append(f"{path.name}: OS/2 version={os2.version} (expected >= 4 for USE_TYPO_METRICS)")
+    if not (os2.fsSelection & 0x80):
+        errs.append(f"{path.name}: USE_TYPO_METRICS bit not set in OS/2.fsSelection")
+
+    max_y = max((getattr(glyf[gn], "yMax", 0) for gn in f.getGlyphOrder() if glyf[gn].numberOfContours != 0), default=0)
+    min_y = min((getattr(glyf[gn], "yMin", 0) for gn in f.getGlyphOrder() if glyf[gn].numberOfContours != 0), default=0)
+    if os2.usWinAscent < max_y:
+        errs.append(f"{path.name}: usWinAscent={os2.usWinAscent} < max glyph yMax={max_y} (clipping risk)")
+    if os2.usWinDescent < -min_y:
+        errs.append(f"{path.name}: usWinDescent={os2.usWinDescent} < -min glyph yMin={-min_y} (clipping risk)")
+
+    # Clean narrow oval 0 check (2 contours: outer + counter, narrower than O, no slash)
+    if ord("0") not in cmap or glyf[cmap[ord("0")]].numberOfContours != 2:
+        errs.append(f"{path.name}: '0' should be a clean 2-contour oval (no slash)")
+    elif ord("O") in cmap:
+        g0, gO = glyf[cmap[ord("0")]], glyf[cmap[ord("O")]]
+        g0.recalcBounds(glyf); gO.recalcBounds(glyf)
+        if (g0.xMax - g0.xMin) >= (gO.xMax - gO.xMin) * 0.95:
+            errs.append(f"{path.name}: '0' should be narrower than 'O' for clear shape contrast")
+
+    # Harmonized `1` RSB check (Bowlby One baseline was 448u)
+    if ord("1") in cmap:
+        g1 = glyf[cmap[ord("1")]]
+        g1.recalcBounds(glyf)
+        adv1, _ = hmtx[cmap[ord("1")]]
+        rsb1 = adv1 - g1.xMax
+        if rsb1 > 120:
+            errs.append(f"{path.name}: '1' RSB={rsb1}u (too loose, expected <= 120u)")
+
+    # Centered punctuation check (:, -, –, —, (, ), [, ])
+    for ch in (":", "-", "\u2013", "\u2014", "(", ")", "[", "]"):
+        if ord(ch) not in cmap:
+            errs.append(f"{path.name}: missing {ch!r}")
+            continue
+        g = glyf[cmap[ord(ch)]]
+        g.recalcBounds(glyf)
+        cy = (g.yMin + g.yMax) * 0.5
+        if abs(cy - 735.0) > 25.0:
+            errs.append(f"{path.name}: {ch!r} vertical center={cy:.1f}u (expected ~735u)")
+
+    # GPOS kern pair count
+    kern_pairs = 0
+    if "GPOS" in f and f["GPOS"].table.LookupList:
+        for lk in f["GPOS"].table.LookupList.Lookup:
+            if lk.LookupType == 2:
+                for st in lk.SubTable:
+                    if st.Format == 1:
+                        kern_pairs += sum(ps.PairValueCount for ps in st.PairSet)
+    if kern_pairs < 2000:
+        errs.append(f"{path.name}: only {kern_pairs} GPOS kern pairs (expected >= 2000)")
+
+    # Punctuation & accented coverage
+    for ch in "“”‘’…€£¥™©®ÉÑÜ":
+        if ord(ch) not in cmap or glyf[cmap[ord(ch)]].numberOfContours == 0:
+            errs.append(f"{path.name}: missing or empty glyph {ch!r}")
 
     return errs
 
@@ -250,6 +320,9 @@ def main() -> None:
         all_errs.extend(check_font(DESKTOP / f"{stem}.ttf", 400, italic, is_vf=True))
         all_errs.extend(check_font(WEB / f"{stem}.woff2", 400, italic, is_vf=True))
 
+    all_errs.extend(check_display_font(DESKTOP / "SpearsDisplay-Regular.ttf"))
+    all_errs.extend(check_display_font(WEB / "SpearsDisplay-Regular.woff2"))
+
     if "--render" in sys.argv:
         idx = sys.argv.index("--render")
         out = Path(sys.argv[idx + 1]) if idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("-") else ROOT / "assets" / "audit-proof.png"
@@ -260,7 +333,8 @@ def main() -> None:
         for e in all_errs:
             print("  -", e)
         sys.exit(1)
-    print(f"AUDIT PASSED: {len(EXPECTED_STATIC) * 2 + len(EXPECTED_VF) * 2} font files verified (0 errors).")
+    total = len(EXPECTED_STATIC) * 2 + len(EXPECTED_VF) * 2 + 2
+    print(f"AUDIT PASSED: {total} font files verified (0 errors).")
 
 
 if __name__ == "__main__":

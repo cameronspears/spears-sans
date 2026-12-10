@@ -84,7 +84,7 @@ ATKINSON_URL = "https://github.com/google/fonts/raw/main/ofl/atkinsonhyperlegibl
 GEIST_ITALIC_URL = "https://cdn.jsdelivr.net/npm/geist@1.9.2/dist/fonts/geist-sans/Geist-Italic%5Bwght%5D.ttf"
 ATKINSON_ITALIC_URL = "https://github.com/google/fonts/raw/main/ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf"
 
-TABULAR_DIGIT_SWAPS = {"0": "zero.tf", "1": "one.tf", "6": "six.tf", "9": "nine.tf"}
+TABULAR_DIGIT_SWAPS = {"1": "one.tf", "6": "six.tf", "9": "nine.tf"}
 
 ITALIC_ANGLE_DEG = 12.0  # Matches Atkinson Hyperlegible Next Italic (-12.0 deg)
 ITALIC_TAN = math.tan(math.radians(ITALIC_ANGLE_DEG))
@@ -157,7 +157,7 @@ def measure_H_stem(font: TTFont, y_probe: float) -> float:
 # weight and in both styles. (One H-based match left l, q, 1, 0, 6 and 9 5 to 14% too light.)
 STROKE_PROBES: dict[str, tuple[str, float, int]] = {
     "I": ("cap", 0.5, 0), "J": ("cap", 0.6, -1), "Q": ("cap", 0.5, 0), "l": ("cap", 0.6, 0), "q": ("x", 0.5, -1),
-    "0": ("cap", 0.5, 0), "1": ("cap", 0.3, 0), "6": ("cap", 0.28, 0), "9": ("cap", 0.72, -1),
+    "1": ("cap", 0.3, 0), "6": ("cap", 0.28, 0), "9": ("cap", 0.72, -1),
 }
 
 
@@ -1607,7 +1607,6 @@ def build_weight(
         "Q": dict(scale=cap_scale, target_lsb=o_lsb, target_rsb=12, target_ymax=o_ymax),
         "l": dict(scale=asc_scale, target_lsb=n_lsb, target_rsb=round(lo_rsb * 0.68), target_ymin=0, target_ymax=cap_ymax),
         "q": dict(scale=x_scale, target_lsb=lo_lsb, target_rsb=-16, target_ymax=p_ymax, target_descender=p_ymin),
-        "0": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.15), target_ymin=o_ymin, target_ymax=o_ymax),
         "1": dict(scale=cap_scale, target_lsb=round(e8_lsb * 0.95), target_rsb=round(h_rsb * 1.05), target_ymin=0, target_ymax=cap_ymax),
         "6": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.15), target_rsb=round(e8_rsb * 1.05), target_ymin=o_ymin, target_ymax=o_ymax),
         "9": dict(scale=cap_scale, target_lsb=round(e8_lsb * 1.05), target_rsb=round(e8_rsb * 1.15), target_ymin=0, target_ymax=o_ymax),
@@ -1630,7 +1629,6 @@ def build_weight(
 
     tab_adv, _ = geist["hmtx"]["zero.tf"]
     tab_specs: dict[str, dict] = {
-        "0": dict(target_ymin=o_ymin, target_ymax=o_ymax, optical_shift_x=0),
         "1": dict(target_ymin=0, target_ymax=cap_ymax, optical_shift_x=10),
         "6": dict(target_ymin=o_ymin, target_ymax=o_ymax, optical_shift_x=0),
         "9": dict(target_ymin=0, target_ymax=o_ymax, optical_shift_x=0),

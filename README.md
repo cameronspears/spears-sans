@@ -28,7 +28,7 @@ Spears Sans takes the structure of Geist Sans and swaps in the look-alike letter
 
 ## What makes it different
 
-- **Look-alikes you can't mix up** - `I` has serifs, `l` has a tail, `1` has a flag, and `0` has a slash. `6`, `9`, `J`, and `q` get the same treatment.
+- **Look-alikes you can't mix up** - `I` has serifs, `l` has a tail, `1` has a flag, and `0` is a clean narrow oval distinct from round `O`. `6`, `9`, `J`, and `q` get the same treatment.
 
 - **No ransom-note effect** - Borrowed letters match Geist's cap height and stroke thickness exactly, so nothing looks heavier or shorter than its neighbors.
 
@@ -44,7 +44,8 @@ Spears Sans takes the structure of Geist Sans and swaps in the look-alike letter
 
 ## What you get
 
-Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus a variable font that covers every weight from 400 to 700. A typical two-weight setup for an interface is 29.4 KB. The variable font covers everything in 43.0 KB.
+- **Spears Sans:** Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus variable fonts covering 400 to 700. A typical two-weight setup is 31.4 KB; the upright variable font is 45.7 KB.
+- **Spears Display:** A chunky, hand-cut poster headline companion (`29.0 KB` web / `61.9 KB` desktop) built to pair above Spears Sans, with the same warm outer corners, clean narrow zero, centered punctuation, and 4,117 optical kerning pairs.
 
 ## How to get started
 
@@ -70,9 +71,15 @@ const spearsSans = localFont({
 ```
 
 ### Plain CSS
-Import [`css/spears-sans.css`](css/spears-sans.css) and set:
+Import [`css/spears-sans.css`](css/spears-sans.css) (and [`css/spears-display.css`](css/spears-display.css) for hero headlines) and set:
 
 ```css
+h1 {
+  font-family: 'Spears Display', 'Spears Sans', sans-serif;
+  line-height: 0.96;
+  letter-spacing: -0.015em;
+}
+
 body {
   font-family: 'Spears Sans', system-ui, -apple-system, sans-serif;
 }
@@ -101,8 +108,6 @@ Measuring both source fonts at weight `400` shows why a plain merge looks wrong:
 | Tabular numerals (`tnum`) | `600u` | `648u` | **`600u`** *(swapped digits centered to the unit)* |
 | Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`20.6u`** *(0.24× stem thickness)* |
 
-Every weight is solved independently so Regular, Medium, SemiBold, and Bold stay optically unified from `12px` captions to `72px` headlines.
-
 Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay consistent from `12px` captions to `72px` headlines.
 
 ### Weights and file sizes
@@ -125,7 +130,7 @@ Each borrowed letter gets its own Atkinson weight, solved so its stroke matches 
 | Character(s) | What changed | Why |
 | --- | --- | --- |
 | `I`, `l`, `1` | Serifed `I`, curved-tail `l`, flagged & footed `1` | Eliminates the #1 sans-serif reading error |
-| `0` vs `O` | Clean diagonal slash on `0`; open Geist `O` | Instant separation in IDs, codes, and prices |
+| `0` vs `O` | Clean narrow oval `0` (0.86× width of round `O`) | Instant separation without slash clutter |
 | `6`, `9` | Open counters and angled tails | Readable at a glance in dense price tables |
 | `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Never confused with `O`, `I`, or `l` |
 | `q` | Subtle angled foot | Breaks mirror symmetry with `p`, `b`, and `d` |
@@ -142,7 +147,8 @@ Everything in this repo is generated reproducibly by [`scripts/build.py`](script
 ```bash
 pip install fonttools brotli
 python3 scripts/build.py
-python3 scripts/audit.py --render   # verifies all 20 font files (0u overshoot, features, symbols, VF)
+python3 scripts/build_display.py
+python3 scripts/audit.py --render   # verifies all 22 font files (Spears Sans + Spears Display)
 ```
 
 The script automatically downloads the official open-source Geist Sans and Atkinson Hyperlegible Next variable fonts from Google Fonts, solves the optical weight match, rounds exterior corners via de Casteljau Bézier subdivision and G1 fillets, subsets to Basic Latin + Latin-1 + UI punctuation/arrows/math, and outputs both `.woff2` and `.ttf` files.
@@ -153,6 +159,7 @@ The script automatically downloads the official open-source Geist Sans and Atkin
 
 Spears Sans is open source under the **SIL Open Font License, Version 1.1** ([`OFL.txt`](OFL.txt)). You can use it, change it, and ship it in personal or commercial work.
 
-It's built on two open-source typefaces, which use the same license:
+It's built on three open-source typefaces, which use the same license:
 - **[Geist and Geist Italic](https://vercel.com/font)** - Copyright 2023 Vercel Inc. and 2024 The Geist Project Authors (SIL OFL 1.1)
 - **[Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont)** - Copyright 2024 Braille Institute of America, Inc. (SIL OFL 1.1)
+- **[Bowlby One](https://fonts.google.com/specimen/Bowlby+One)** - Copyright 2011 Vernon Adams (SIL OFL 1.1, base for Spears Display)
