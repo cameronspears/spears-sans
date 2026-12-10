@@ -243,6 +243,27 @@ def check_display_font(path: Path) -> list[str]:
         if ord(ch) not in cmap or glyf[cmap[ord(ch)]].numberOfContours == 0:
             errs.append(f"{path.name}: missing or empty glyph {ch!r}")
 
+    # Zero self-intersecting / bowtie contours across all glyphs
+    try:
+        from shapely.geometry import Polygon
+        bad_rings = []
+        for gn in f.getGlyphOrder():
+            g = glyf[gn]
+            if g.numberOfContours <= 0 or g.isComposite():
+                continue
+            coords, ends, _ = g.getCoordinates(glyf)
+            pts = list(coords)
+            s = 0
+            for ci, e in enumerate(ends):
+                ring = pts[s : e + 1]
+                if len(ring) >= 3 and not Polygon(ring).is_valid:
+                    bad_rings.append(f"{gn}[{ci}]")
+                s = e + 1
+        if bad_rings:
+            errs.append(f"{path.name}: {len(bad_rings)} self-intersecting contours ({', '.join(bad_rings[:6])})")
+    except ImportError:
+        pass
+
     return errs
 
 
