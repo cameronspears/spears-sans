@@ -1,28 +1,14 @@
 #!/usr/bin/env python3
-"""
-Build Spears Display — the bold, hand-cut woodblock poster companion to Spears Sans.
-
-Built on Bowlby One (Vernon Adams, SIL OFL 1.1) and engineered to pair seamlessly
-with Spears Sans:
-- Warm de Casteljau quadratic-Bezier outer corner fillets (sharp inner V-notches preserved)
-- Clean narrow oval zero (`0`) with shape contrast against `O` (no slash clutter)
-- Harmonized sidebearings (fixes Bowlby One's giant 448u gap on `1` and lopsided `S`)
-- Tight, balanced vertical metrics so CSS `line-height: 0.95-1.0` produces crisp poster lockups
-- Full 2D contour-distance optical kerning engine (iKern-inspired) across A-Z, a-z, 0-9 & punct
-- Optical colon/dash lifting (`case`, `calt`, `rclt`) for hero timestamps like `12:30`
-
-Output is licensed under the SIL Open Font License 1.1.
-"""
+"""Build Spears Display, an all-caps face based on Bowlby One (Vernon Adams, SIL OFL 1.1)."""
 
 from __future__ import annotations
 
 import copy
-import math
-import os
-import subprocess
 import urllib.request
 from pathlib import Path
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.otlLib.builder import buildLookup, buildPairPosClassesSubtable, buildValue
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
@@ -30,7 +16,7 @@ from fontTools.ttLib import woff2 as ft_woff2
 from fontTools.ttLib.tables import otTables
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
-# Reuse battle-tested Bezier & optical kerning primitives from Spears Sans build.py
+# Share outline and spacing calculations with Spears Sans.
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as ss_build
@@ -50,6 +36,7 @@ BOWLBY_URL = "https://github.com/google/fonts/raw/main/ofl/bowlbyone/BowlbyOne-R
 SUBSET_UNICODES = (
     "U+0020-007E,"
     "U+00A0-00FF,"
+    "U+0178,"  # Ÿ, the capital for ÿ
     "U+2010-2027,"
     "U+2030-203A,"
     "U+20AC,"
@@ -65,6 +52,17 @@ def ensure_source() -> Path:
         print(f"Downloading Bowlby One -> {path}")
         urllib.request.urlretrieve(BOWLBY_URL, path)
     return path
+
+
+def use_capitals(font: TTFont) -> None:
+    """Map both cases to the same outlines before discarding unused lowercase designs."""
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            for cp in table.cmap:
+                upper = chr(cp).upper()
+                if len(upper) == 1 and ord(upper) in table.cmap:
+                    table.cmap[cp] = table.cmap[ord(upper)]
+    font["OS/2"].sxHeight = font["OS/2"].sCapHeight
 
 
 def _sample_tt_contour(pts: list[tuple[int, int]], flags: list[int], steps: int = 10) -> list[tuple[float, float]]:
@@ -128,7 +126,14 @@ def erode_and_condense_display(
     hmtx = font["hmtx"]
     for gn in font.getGlyphOrder():
         g = glyf[gn]
-        if g.numberOfContours <= 0 or g.isComposite():
+        if g.isComposite():
+            # The component outlines shrink separately. Scale only their offsets and cell.
+            for component in g.components:
+                component.x = round(component.x * x_scale)
+            adv, lsb = hmtx[gn]
+            hmtx[gn] = (round(adv * x_scale), lsb)
+            continue
+        if not g.numberOfContours:
             continue
         coords, end_pts, flags = g.getCoordinates(glyf)
         pts = list(coords)
@@ -248,6 +253,15 @@ def harmonize_display_sidebearings(font: TTFont) -> None:
     set_sb("6", 36, 32)
     set_sb("9", 32, 36)
 
+    # Bowlby draws the accented I's as standalone outlines. Align their stems with I.
+    base = cmap[ord("I")]
+    for ch in "ÌÍÎÏ":
+        name = cmap[ord(ch)]
+        glyph = glyf[name]
+        stem_left = min(x for x, y in glyph.coordinates if y < font["OS/2"].sCapHeight)
+        glyph.coordinates.translate((glyf[base].xMin - stem_left, 0))
+        hmtx[name] = hmtx[base]
+
     # Optically center `:`, `-`, `–`, `—`, `(`, `)`, `[`, `]` on the cap/figure midline (~735u vs ~750u cap center)
     # so hero timestamps (`12:30–14:00`), parens `(ROOM 4B)`, and brackets `[100%]` never droop.
     target_cy = 735.0
@@ -268,24 +282,19 @@ def harmonize_display_sidebearings(font: TTFont) -> None:
 
 
 def compute_full_display_kerns(font: TTFont) -> dict[tuple[str, str], int]:
-    """
-    2D contour-distance optical kerning across the entire display alphabet (A-Z, a-z, 0-9, punct),
-    calibrated for tight, cohesive woodblock poster lockups (like Sentry's headline style).
-    """
+    """Fit capitals, figures and punctuation to the spacing of H, O and 8."""
     cmap = font.getBestCmap()
     hmtx = font["hmtx"]
     cap = float(font["OS/2"].sCapHeight or 1520)
-    xh = float(font["OS/2"].sxHeight or 1196)
 
     # 20 scanlines covering baseline (-50) through cap height (cap)
     ys = [-40.0 + i * ((cap + 40.0) / 19.0) for i in range(20)]
     band_w = [1.0 for _ in ys]
 
-    caps = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-    lows = list("abcdefghijklmnopqrstuvwxyz")
-    figs = list("0123456789")
-    punct = list(".,:;!?()[]-–—/'\"“”‘’$")
-    all_chars = caps + lows + figs + punct
+    caps = "ABCDEFGHIJKLMNOPQRSTUVWXYZÆÐØÞ"
+    figs = "0123456789"
+    punct = ".,:;!?()[]-–—/'\"“”‘’$%&€£¥"
+    all_chars = caps + figs + punct
 
     profiles: dict[str, tuple[list[float | None], list[float | None], float]] = {}
     for ch in all_chars:
@@ -304,11 +313,9 @@ def compute_full_display_kerns(font: TTFont) -> dict[tuple[str, str], int]:
 
     # Calibrate tight, zero-touching poster target optical distance from trimmed H/O and H/H pairs.
     cap_target = (pair_opt("H", "O")[0] + pair_opt("H", "H")[0]) * 0.44
-    low_target = (pair_opt("n", "o")[0] + pair_opt("n", "n")[0]) * 0.45
     fig_target = pair_opt("8", "8")[0] * 0.88
     min_safe = max(78.0, pair_opt("H", "O")[1] * 0.42)
 
-    caps_s, lows_s, figs_s, punct_s = set(caps), set(lows), set(figs), set(punct)
     kerns: dict[tuple[str, str], int] = {}
 
     for c1 in all_chars:
@@ -317,24 +324,10 @@ def compute_full_display_kerns(font: TTFont) -> dict[tuple[str, str], int]:
         for c2 in all_chars:
             if c2 not in profiles:
                 continue
-            # Only kern meaningful text combinations to keep GPOS lean and fast.
-            if c1 in punct_s and c2 in punct_s:
-                continue
-            if c1 in lows_s and c2 in caps_s:
-                continue
-            if (c1 in caps_s or c1 in lows_s) and c2 in figs_s:
-                continue
-            if c1 in figs_s and (c2 in caps_s or c2 in lows_s):
+            if c1 in punct and c2 in punct:
                 continue
 
-            if c1 in figs_s and c2 in figs_s:
-                target = fig_target
-            elif c1 in caps_s and c2 in caps_s:
-                target = cap_target
-            elif c1 in lows_s and c2 in lows_s:
-                target = low_target
-            else:
-                target = (cap_target + low_target) * 0.5
+            target = fig_target if c1 in figs and c2 in figs else cap_target
 
             base_opt, _ = pair_opt(c1, c2, 0.0)
             if base_opt > 1e8:
@@ -362,44 +355,38 @@ def compute_full_display_kerns(font: TTFont) -> dict[tuple[str, str], int]:
 
 
 def install_display_gpos_kerning(font: TTFont, kerns: dict[tuple[str, str], int]) -> int:
-    """Replace GPOS kern with our clean optically solved PairPos Format 1 table."""
-    if not kerns:
-        return 0
-    gid_map = font.getReverseGlyphMap()
-    by_first: dict[str, list[tuple[str, int]]] = {}
-    for (g1, g2), val in kerns.items():
-        if val != 0 and g1 in gid_map and g2 in gid_map:
-            by_first.setdefault(g1, []).append((g2, val))
-
-    sorted_first = sorted(by_first.keys(), key=lambda g: gid_map[g])
-    st = otTables.PairPos()
-    st.Format = 1
-    st.ValueFormat1 = 4  # XAdvance
-    st.ValueFormat2 = 0
-    st.Coverage = otTables.Coverage()
-    st.Coverage.glyphs = sorted_first
-    st.PairSet = []
-    added = 0
-    for g1 in sorted_first:
-        pset = otTables.PairSet()
-        pset.PairValueRecord = []
-        for g2, val in sorted(by_first[g1], key=lambda x: gid_map[x[0]]):
-            pvr = otTables.PairValueRecord()
-            pvr.SecondGlyph = g2
-            v1 = otTables.ValueRecord()
-            v1.XAdvance = val
-            pvr.Value1 = v1
-            pset.PairValueRecord.append(pvr)
-            added += 1
-        pset.PairValueCount = len(pset.PairValueRecord)
-        st.PairSet.append(pset)
-    st.PairSetCount = len(st.PairSet)
-
-    lk = otTables.Lookup()
-    lk.LookupType = 2
-    lk.LookupFlag = 0
-    lk.SubTable = [st]
-    lk.SubTableCount = 1
+    """Share spacing across accents, with exceptions for overhanging marks."""
+    # Shape ß as two separate letters for identical spacing and rasterization to SS.
+    # Keep a two-component fallback for software that ignores OpenType substitutions.
+    cmap = font.getBestCmap()
+    s, sharp_s = cmap[ord("S")], cmap[ord("ß")]
+    addOpenTypeFeaturesFromString(
+        font, f"languagesystem DFLT dflt; languagesystem latn dflt; "
+              f"feature ccmp {{ sub {sharp_s} by {s} {s}; }} ccmp;",
+        tables=["GSUB"],
+    )
+    width, lsb = font["hmtx"][s]
+    offset = width + kerns.get((s, s), 0)
+    pen = TTGlyphPen(font.getGlyphSet())
+    pen.addComponent(s, (1, 0, 0, 1, 0, 0))
+    pen.addComponent(s, (1, 0, 0, 1, offset, 0))
+    font["glyf"][sharp_s] = pen.glyph()
+    font["glyf"][sharp_s].recalcBounds(font["glyf"])
+    font["hmtx"][sharp_s] = (width + offset, lsb)
+    groups = ss_build.kerning_groups(font)
+    groups[s].append(sharp_s)
+    pairs = {(left, right): k for (a, b), k in kerns.items()
+             for left in groups[a] for right in groups[b]}
+    exceptions = ss_build.spacing_floors(font, pairs, gap_em=0.038)
+    classes = {
+        (tuple(groups[a]), tuple(groups[b])): (buildValue({"XAdvance": k}), None)
+        for (a, b), k in kerns.items()
+    }
+    tables = ss_build.pair_subtables(font, exceptions)
+    tables.append(buildPairPosClassesSubtable(classes, font.getReverseGlyphMap()))
+    lk = buildLookup(tables)
+    pairs.update(exceptions)
+    added = sum(value != 0 for value in pairs.values())
 
     # Build a fresh, clean GPOS table with only `kern`
     from fontTools.ttLib import newTable
@@ -493,21 +480,10 @@ def set_display_names_and_metrics(font: TTFont) -> None:
 def main() -> None:
     src_path = ensure_source()
     font = TTFont(src_path)
-
-    erode_and_condense_display(font, dx_erode=24.0, dy_erode=16.0, x_scale=0.92)
-    harmonize_display_sidebearings(font)
-
-    # Warm Spears Sans outer corner rounding scaled to 2048 UPM (~34u fillet; inner V-notches stay sharp!).
-    corners, _ = ss_build.round_exterior_corners(font, radius=34.0)
-
-    # Full 2D contour-distance optical kerning across the entire display alphabet & numbers.
-    kerns = compute_full_display_kerns(font)
-    added_kerns = install_display_gpos_kerning(font, kerns)
-
-    set_display_names_and_metrics(font)
+    use_capitals(font)
 
     opts = Options()
-    opts.layout_features = ["kern", "liga"]
+    opts.layout_features = []
     opts.name_IDs = ["*"]
     opts.name_languages = ["*"]
     opts.hinting = True
@@ -523,6 +499,13 @@ def main() -> None:
     subsetter.populate(unicodes=unicodes)
     subsetter.subset(font)
 
+    erode_and_condense_display(font, dx_erode=24.0, dy_erode=16.0, x_scale=0.92)
+    harmonize_display_sidebearings(font)
+    corners, _ = ss_build.round_exterior_corners(font, radius=34.0)
+    ss_build.sync_bearings(font)
+    added_kerns = install_display_gpos_kerning(font, compute_full_display_kerns(font))
+    set_display_names_and_metrics(font)
+
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
     DOCS_FONTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -536,7 +519,7 @@ def main() -> None:
     (DOCS_FONTS_DIR / "SpearsDisplay-Regular.woff2").write_bytes(woff2_path.read_bytes())
 
     print(
-        f"Spears Display Regular: corners={corners} (r=38u @ 2048 UPM) | kern=+{added_kerns} | "
+        f"Spears Display Regular: corners={corners} (r=34u @ 2048 UPM) | kern=+{added_kerns} | "
         f"{woff2_path.stat().st_size/1024:.1f} KB woff2 / {ttf_path.stat().st_size/1024:.1f} KB ttf"
     )
 

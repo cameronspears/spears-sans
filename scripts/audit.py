@@ -1,36 +1,23 @@
 #!/usr/bin/env python3
-"""
-Automated QA & visual proof generator for Spears Sans.
-
-Verifies:
-1. All 8 static weights + 2 variable fonts exist and load cleanly.
-2. 0u vertical overshoot error on swapped glyphs (I, J, Q, l, q, 0, 1, 6, 9).
-3. Required OpenType features (kern, tnum, pnum, case, calt) are present.
-4. UI & macOS keycap symbols (✓, ✕, ⌘, ⇧, ⌥, ⌃, ⏎, ⌫) exist in every font.
-5. Variable fonts expose a valid `wght` axis (400..700) and Italics have -12° metadata.
-6. Renders a 2x Retina visual regression sheet (`assets/audit-proof.png` when `--render` is passed).
-"""
+"""Check Spears Sans and Display. Use --spacing for shaped pairs and --render for a proof."""
 
 from __future__ import annotations
 
+import json
 import os
+import string
 import subprocess
 import sys
 import tempfile
+from itertools import product
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-from fontTools.ttLib import woff2 as ft_woff2
 
-if not getattr(ft_woff2, "haveBrotli", False):
-    class _CLIBrotli:
-        MODE_FONT = 2
-        @staticmethod
-        def decompress(data: bytes) -> bytes:
-            b = "/opt/homebrew/bin/brotli" if os.path.exists("/opt/homebrew/bin/brotli") else "brotli"
-            return subprocess.run([b, "-d", "-c"], input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
-    ft_woff2.brotli = _CLIBrotli
-    ft_woff2.haveBrotli = True
+if __package__:
+    from . import build
+else:
+    import build
 
 ROOT = Path(__file__).resolve().parents[1]
 DESKTOP = ROOT / "fonts" / "desktop"
@@ -60,7 +47,21 @@ REQUIRED_SYMBOLS = {
     "⏎": 0x23CE,
     "⌫": 0x232B,
 }
-REQUIRED_GSUB = {"tnum", "pnum", "case", "calt"}
+REQUIRED_GSUB = {"tnum", "pnum", "case", "calt", "rclt"}
+
+
+def check_metrics(f: TTFont, path: Path) -> list[str]:
+    errors = []
+    cmap, glyf, metrics = f.getBestCmap(), f["glyf"], f["hmtx"]
+    for ch in "ÌÍÎÏ":
+        if ord(ch) not in cmap or metrics[cmap[ord(ch)]][0] != metrics[cmap[ord("I")]][0]:
+            errors.append(f"{path.name}: {ch} and I need the same width")
+    stale = [n for n in f.getGlyphOrder() if glyf[n].numberOfContours and metrics[n][1] != glyf[n].xMin]
+    if stale:
+        errors.append(f"{path.name}: stale left bearings on {len(stale)} glyphs ({stale[:4]})")
+    if "GPOS" not in f or not any(r.FeatureTag == "kern" for r in f["GPOS"].table.FeatureList.FeatureRecord):
+        errors.append(f"{path.name}: missing kerning")
+    return errors
 
 
 def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = False) -> list[str]:
@@ -69,6 +70,11 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
         return [f"Missing file: {path}"]
     f = TTFont(path)
     cmap = f.getBestCmap()
+    errs.extend(check_metrics(f, path))
+    figures = build.substitutions(f, "tnum")
+    cells = [figures.get(cmap.get(ord(ch))) for ch in string.digits]
+    if None in cells or len(set(cells)) != 10 or len({f["hmtx"][name][0] for name in cells}) != 1:
+        errs.append(f"{path.name}: tabular figures need ten digits of equal width")
 
     # 1. OpenType features (and verify FeatureList is sorted alphabetically for HarfBuzz binary search!)
     gsub_feats = set()
@@ -102,6 +108,9 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
             axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in f["fvar"].axes}
             if axes.get("wght") != (400.0, 400.0, 700.0):
                 errs.append(f"{path.name}: unexpected wght axis {axes.get('wght')}")
+            for axis in f["fvar"].axes:
+                if not f["name"].getDebugName(axis.axisNameID):
+                    errs.append(f"{path.name}: missing name for {axis.axisTag}")
 
     # 5. Optical overshoot alignment (0u error on upright Regular/Bold/VF)
     if not italic:
@@ -133,14 +142,7 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
     glyf = f["glyf"]
     hmtx = f["hmtx"]
     if "GSUB" in f and f["GSUB"].table.FeatureList:
-        gsub = f["GSUB"].table
-        case_map: dict[str, str] = {}
-        for rec in gsub.FeatureList.FeatureRecord:
-            if rec.FeatureTag == "case":
-                for lidx in rec.Feature.LookupListIndex:
-                    for st in gsub.LookupList.Lookup[lidx].SubTable:
-                        if hasattr(st, "mapping"):
-                            case_map.update(st.mapping)
+        case_map = build.substitutions(f, "case")
         colon_gn = cmap.get(ord(":"))
         if colon_gn not in case_map:
             errs.append(f"{path.name}: colon missing from GSUB `case` lookup (12:30 will sit too low)")
@@ -176,7 +178,7 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
 
 
 def check_display_font(path: Path) -> list[str]:
-    """Verify Spears Display (desktop TTF + web WOFF2) metrics, clipping, kerning, slashed 0, and centered punctuation."""
+    """Check all-caps input, kerning, the oval zero, and punctuation in both formats."""
     errs: list[str] = []
     if not path.exists():
         return [f"Missing display file: {path}"]
@@ -185,6 +187,15 @@ def check_display_font(path: Path) -> list[str]:
     glyf = f["glyf"]
     hmtx = f["hmtx"]
     os2 = f["OS/2"]
+    errs.extend(check_metrics(f, path))
+    for ch in string.ascii_lowercase + "àáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ":
+        if ord(ch) not in cmap or cmap[ord(ch)] != cmap.get(ord(ch.upper())):
+            errs.append(f"{path.name}: {ch} should display as {ch.upper()}")
+    sharp_s = cmap.get(ord("ß"))
+    if not sharp_s or [c.glyphName for c in getattr(glyf[sharp_s], "components", [])] != [cmap[ord("S")]] * 2:
+        errs.append(f"{path.name}: ß should display as SS")
+    if build.substitutions(f, "ccmp").get(sharp_s) != [cmap[ord("S")]] * 2:
+        errs.append(f"{path.name}: ß must shape as two S glyphs")
 
     if os2.version < 4:
         errs.append(f"{path.name}: OS/2 version={os2.version} (expected >= 4 for USE_TYPO_METRICS)")
@@ -227,16 +238,16 @@ def check_display_font(path: Path) -> list[str]:
         if abs(cy - 735.0) > 25.0:
             errs.append(f"{path.name}: {ch!r} vertical center={cy:.1f}u (expected ~735u)")
 
-    # GPOS kern pair count
-    kern_pairs = 0
+    # Count effective pairs, including groups and their exceptions.
     if "GPOS" in f and f["GPOS"].table.LookupList:
-        for lk in f["GPOS"].table.LookupList.Lookup:
-            if lk.LookupType == 2:
-                for st in lk.SubTable:
-                    if st.Format == 1:
-                        kern_pairs += sum(ps.PairValueCount for ps in st.PairSet)
-    if kern_pairs < 2000:
-        errs.append(f"{path.name}: only {kern_pairs} GPOS kern pairs (expected >= 2000)")
+        indices = {i for r in f["GPOS"].table.FeatureList.FeatureRecord if r.FeatureTag == "kern"
+                   for i in r.Feature.LookupListIndex}
+        kerns = build._source_kerns(f, indices)
+        if len(kerns) < 2000:
+            errs.append(f"{path.name}: only {len(kerns)} effective kerning pairs")
+        for ch in "ÀÁÂÃÄÅ":
+            if kerns.get((cmap[ord(ch)], cmap[ord("V")])) != kerns.get((cmap[ord("A")], cmap[ord("V")])):
+                errs.append(f"{path.name}: {ch}V spacing differs from AV")
 
     # Punctuation & accented coverage
     for ch in "“”‘’…€£¥™©®ÉÑÜ":
@@ -265,6 +276,64 @@ def check_display_font(path: Path) -> list[str]:
         pass
 
     return errs
+
+
+def check_spacing(path: Path, display: bool) -> list[str]:
+    """Shape every letter/digit pair with HarfBuzz and intersect the resulting outlines."""
+    from shapely.affinity import translate
+    from shapely.geometry import MultiLineString
+
+    font = TTFont(path)
+    glyf = font["glyf"]
+    letters = string.ascii_letters + "".join(chr(cp) for cp in range(192, 256) if chr(cp).isalpha())
+    if display:
+        letters = "".join(ch for ch in letters if ch.isupper())
+    pairs = ["".join(pair) for pair in product(letters + string.digits, repeat=2)]
+    lines = subprocess.check_output(
+        ["hb-shape", str(path), "--no-glyph-names", "--output-format=json"],
+        input="\n".join(pairs) + "\n", text=True,
+    ).splitlines()
+    if len(lines) != len(pairs):
+        return [f"{path.name}: HarfBuzz returned {len(lines)} of {len(pairs)} pairs"]
+
+    outlines = {}
+    cmap = font.getBestCmap()
+    for ch in letters + string.digits:
+        name = cmap[ord(ch)]
+        glyph = glyf[name]
+        coords, ends, flags = glyph.getCoordinates(glyf)
+        contours = []
+        start = 0
+        for end in ends:
+            points = build._contour_polyline(coords[start:end + 1], flags[start:end + 1], steps=12)
+            contours.append(points + [points[0]])
+            start = end + 1
+        dx = font["hmtx"][name][1] - glyph.xMin
+        outline = translate(MultiLineString(contours), dx)
+        outlines[font.getGlyphID(name)] = outline, outline.bounds
+
+    errors = []
+    collisions = {0: [], -0.015 if display else -0.04: []}
+    for text, line in zip(pairs, lines):
+        shaped = json.loads(line)
+        if len(shaped) == 1 and shaped[0]["g"]:  # A ligature has no inter-letter gap.
+            continue
+        if len(shaped) != 2 or any(p["g"] not in outlines for p in shaped):
+            errors.append(f"{path.name}: unexpected glyphs for {text}")
+            continue
+        a, b = shaped
+        left, lb = outlines[a["g"]]
+        right, rb = outlines[b["g"]]
+        for tracking, hits in collisions.items():
+            dx = a["ax"] + b["dx"] - a["dx"] + tracking * font["head"].unitsPerEm
+            if lb[2] >= dx + rb[0] and left.intersects(translate(right, dx, b["dy"] - a["dy"])):
+                hits.append(text)
+    for tracking, hits in collisions.items():
+        result = f"{path.name} at {tracking}em: {len(hits)} overlaps in {len(pairs)} pairs"
+        print(result)
+        if hits:
+            errors.append(f"{result} ({', '.join(hits[:8])})")
+    return errors
 
 
 def render_proof(out_path: Path) -> None:
@@ -343,6 +412,11 @@ def main() -> None:
 
     all_errs.extend(check_display_font(DESKTOP / "SpearsDisplay-Regular.ttf"))
     all_errs.extend(check_display_font(WEB / "SpearsDisplay-Regular.woff2"))
+
+    if "--spacing" in sys.argv:
+        for stem, _, _ in EXPECTED_STATIC:
+            all_errs.extend(check_spacing(DESKTOP / f"{stem}.ttf", display=False))
+        all_errs.extend(check_spacing(DESKTOP / "SpearsDisplay-Regular.ttf", display=True))
 
     if "--render" in sys.argv:
         idx = sys.argv.index("--render")

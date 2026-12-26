@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./assets/specimen-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset="./assets/specimen-light.png" />
-      <img alt="Spears Sans type specimen showing Regular, Medium, SemiBold, and Bold weights, hyperlegible look-alike characters (Il1 O0 69 QJ q), circular dots, and aligned tabular numbers" src="./assets/specimen-light.png" />
+      <img alt="Spears Sans in four weights with similar letters and digits, italic prices, and an all-caps headline in Spears Display" src="./assets/specimen-light.png" />
     </picture>
   </a>
 </p>
@@ -18,38 +18,16 @@
 
 # Spears Sans
 
-Spears Sans is a typeface for screens where a misread character costs you something – a wrong price, a wrong order ID, a wrong trade. It looks like a sharp, modern Swiss sans. It reads like a font built for legibility. You don't have to pick one.
+Spears Sans is a screen typeface for prices, order IDs, and small text. Spears Display is its all-caps companion for headlines.
 
-## Why it exists
+- **Spears Sans** combines [Geist Sans](https://vercel.com/font) with select characters from [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont). Compare `Il1` and `O0`. The capital `I` has bars, the lowercase `l` has a curved tail, and the `1` has a foot. The zero is narrower than the `O`.
+- **Spears Display** shows `Café` as `CAFÉ` and `Straße` as `STRASSE`. The font draws capitals without changing the text you type.
 
-Most UI fonts look great until you're squinting at `Il1O0` in a support ticket at 2am. Fonts built for legibility fix that, but they can look out of place in a modern product.
-
-Spears Sans takes the structure of Geist Sans and swaps in the look-alike letters from Atkinson Hyperlegible Next. Smashing two fonts together usually gives you a ransom note, so every borrowed letter is reweighted and resized to match the letters next to it, at every weight.
-
-## What makes it different
-
-- **Look-alikes you can't mix up** - `I` has serifs, `l` has a tail, `1` has a flag, and `0` is a clean narrow oval distinct from round `O`. `6`, `9`, `J`, and `q` get the same treatment.
-
-- **No ransom-note effect** - Borrowed letters match Geist's cap height and stroke thickness exactly, so nothing looks heavier or shorter than its neighbors.
-
-- **A little warmth** - Dots are round and outer corners are softly rounded. Inner corners stay sharp, so small numbers don't blur.
-
-- **Numbers that line up** - Tabular figures keep price columns aligned to the pixel.
-
-- **Punctuation that fits** - Colons, dashes, and brackets move up to sit centered next to numbers and capitals, so `12:30` looks right without any extra work.
-
-- **Keyboard symbols built in** - `⌘ ⇧ ⌥ ⌃ ⏎ ⌫ ✓ ✕` match the font's weight, so your command palette doesn't fall back to a system font.
-
-- **Real italics** - They're drawn, not slanted by the browser.
-
-## What you get
-
-- **Spears Sans:** Four weights (Regular, Medium, SemiBold, and Bold), each with a matching italic, plus variable fonts covering 400 to 700. A typical two-weight setup is 31.4 KB; the upright variable font is 45.7 KB.
-- **Spears Display:** A chunky, hand-cut poster headline companion (`29.0 KB` web / `61.9 KB` desktop) built to pair above Spears Sans, with the same warm outer corners, clean narrow zero, centered punctuation, and 4,117 optical kerning pairs.
+Sans comes in Regular, Medium, SemiBold, and Bold, each with an italic. The two variable fonts cover weights 400 to 700. Turn on tabular numbers to give every digit the same width within a weight and style.
 
 ## How to get started
 
-Try the [live demo](https://cameronspears.github.io/spears-sans/), then pick your setup below.
+Try the [demo](https://cameronspears.github.io/spears-sans/), then choose desktop or web fonts.
 
 ### Desktop (macOS, Windows, and Linux)
 Download the `.ttf` files from [`fonts/desktop/`](fonts/desktop/) and install them with Font Book (macOS) or your system font manager.
@@ -92,11 +70,22 @@ body {
 
 ---
 
+## Spacing checks
+
+Compared with the [previous build](https://github.com/cameronspears/spears-sans/commit/aa67eec), overlaps fell from 3,443 to 0 at normal spacing and from 5,310 to 0 at tight spacing. [See the letters and prices before and after](assets/spacing-proof.png).
+
+The [audit](scripts/audit.py) checks the nine fixed desktop styles. It pairs each letter and digit with every other one and with itself. The set includes A–Z, a–z, 0–9, and the letters from `À` through `ÿ`. For Display it uses capitals and digits only.
+
+| Font | Pairs checked | Normal spacing | Tight spacing | Letter spacing for tight test |
+| --- | ---: | ---: | ---: | ---: |
+| Spears Sans, 4 weights in upright and italic | 123,008 | 0 overlaps | 0 overlaps | `-0.04em` |
+| Spears Display | 4,356 | 0 overlaps | 0 overlaps | `-0.015em` |
+
+[HarfBuzz](https://harfbuzz.github.io/) positions each pair. The audit approximates each curve with 12 straight segments and checks whether the outlines touch or cross. We haven't tested reading speed or accuracy with readers.
+
 ## Technical details
 
-This part is for type nerds. Skip it if you only want to use the font.
-
-### How the two fonts are matched
+### How Spears Sans matches the source fonts
 
 Measuring both source fonts at weight `400` shows why a plain merge looks wrong:
 
@@ -104,7 +93,6 @@ Measuring both source fonts at weight `400` shows why a plain merge looks wrong:
 | --- | --- | --- | --- |
 | Cap height | `710u` | `668u` *(6.3% shorter)* | **`710u`** *(exact match)* |
 | Vertical stem (`H`) | `86.0u` | `99.9u` scaled *(16% heavier)* | **`86.0u`** *(Atkinson solved at `wght=338.4`, 0.0% error)* |
-| Look-alike clarity (`Il1 O0 69`) | Minimal | High | **High** |
 | Tabular numerals (`tnum`) | `600u` | `648u` | **`600u`** *(swapped digits centered to the unit)* |
 | Outer corner radius | `0u` (sharp) | `0u` (sharp) | **`20.6u`** *(0.24× stem thickness)* |
 
@@ -112,46 +100,46 @@ Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay c
 
 ### Weights and file sizes
 
+Sizes are approximate. Regular and SemiBold together take 34.3 KiB on the web. Spears Display takes 23.6 KiB on the web and 43.6 KiB on desktop.
+
 | Weight | Style | Geist Stem | Solved Atkinson `wght` (per letter) | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `400` | Regular | `86.0u` | `338–399` | `20.6u` | `600u` | `14.3 KB` | `38.6 KB` |
-| `500` | Medium | `108.0u` | `436–497` | `25.9u` | `612u` | `15.1 KB` | `38.7 KB` |
-| `600` | SemiBold | `130.0u` | `540–638` | `31.2u` | `624u` | `15.1 KB` | `38.7 KB` |
-| `700` | Bold | `152.0u` | `660–756` | `36.5u` | `636u` | `15.2 KB` | `38.6 KB` |
-| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`43.0 KB`** | **`103.1 KB`** |
-| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`48.5 KB`** | **`110.1 KB`** |
+| `400` | Regular | `86.0u` | `338–399` | `20.6u` | `600u` | `16.7 KiB` | `46.2 KiB` |
+| `500` | Medium | `108.0u` | `436–497` | `25.9u` | `612u` | `17.6 KiB` | `46.7 KiB` |
+| `600` | SemiBold | `130.0u` | `540–638` | `31.2u` | `624u` | `17.6 KiB` | `46.8 KiB` |
+| `700` | Bold | `152.0u` | `660–756` | `36.5u` | `636u` | `18.0 KiB` | `46.8 KiB` |
+| `400–700` | **Variable (`SpearsSans[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`49.2 KiB`** | **`118.4 KiB`** |
+| `400–700` | **Variable Italic (`SpearsSans-Italic[wght]`)** | `86–152u` | continuous | `20.6–36.5u` | `600–636u` | **`55.0 KiB`** | **`126.6 KiB`** |
 
-A two-weight static UI setup (`400` + `600`) ships in **29.4 KB total**; the single **Variable Font** covers every weight from `400` to `700` (including intermediate optical weights like `450` for dark mode) in **43.0 KB**. True static italics (`Italic`, `Medium Italic`, `SemiBold Italic`, `Bold Italic`) are also included (`16.0–17.0 KB` each).
-
-Each borrowed letter gets its own Atkinson weight, solved so its stroke matches the Geist letter it replaces, at every weight and in both styles: every one lands within 1.7% (it was up to 14% when only `H` was matched).
+The four static italics range from 18.4 to 19.8 KiB each on the web.
 
 ### Character changes
 
 | Character(s) | What changed | Why |
 | --- | --- | --- |
-| `I`, `l`, `1` | Serifed `I`, curved-tail `l`, flagged & footed `1` | Eliminates the #1 sans-serif reading error |
+| `I`, `l`, `1` | Serifed `I`, curved-tail `l`, flagged & footed `1` | Gives each character a distinct shape |
 | `0` vs `O` | Clean narrow oval `0` (0.86× width of round `O`) | Instant separation without slash clutter |
 | `6`, `9` | Open counters and angled tails | Readable at a glance in dense price tables |
-| `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Never confused with `O`, `I`, or `l` |
+| `Q`, `J` | Sweeping `Q` tail, top-barred `J` | Distinguishes them from `O`, `I`, or `l` |
 | `q` | Subtle angled foot | Breaks mirror symmetry with `p`, `b`, and `d` |
-| `0.tf`, `1.tf`, `6.tf`, `9.tf` | Centered inside Geist's exact `tnum` width | Keeps `tabular-nums` columns aligned to the subpixel |
+| `0`–`9` | Equal widths with `tnum` on | Keeps prices aligned in upright and italic text |
 | `i`, `j`, `.`, `,`, `:`, `!`, `?` | Circular dots + smooth G1 Bézier outer corners | Softens cold Swiss geometry without losing crispness |
 | `12:30`, `400-700`, `(100%)` | Case-sensitive punctuation (`case`) + automatic `calt` | Automatically lifts `:`, `-`, `–`, `—`, and brackets to cap center next to digits & uppercase |
 | `⌘`, `⇧`, `⌥`, `⌃`, `⏎`, `⌫`, `✓`, `✕` | Weight-matched native UI & macOS keycap symbols | Zero system-font fallback in command palettes and status pills |
 | `Italic` (400–700) | Built on Geist's drawn italic, with Atkinson Italic look-alikes | Real italics, not a slanted upright |
 
-### How to rebuild or customize it
+### Rebuild and verify
 
-Everything in this repo is generated reproducibly by [`scripts/build.py`](scripts/build.py). Want sharper corners, rounder corners, or a different set of swapped letters? Edit the constants in `scripts/build.py` and run:
+The build scripts for [Sans](scripts/build.py) and [Display](scripts/build_display.py) download missing source fonts into `sources/`. Run these commands from the project folder.
 
 ```bash
-pip install fonttools brotli
+python3 -m pip install fonttools brotli shapely
 python3 scripts/build.py
 python3 scripts/build_display.py
-python3 scripts/audit.py --render   # verifies all 22 font files (Spears Sans + Spears Display)
+python3 scripts/audit.py
 ```
 
-The script automatically downloads the official open-source Geist Sans and Atkinson Hyperlegible Next variable fonts from Google Fonts, solves the optical weight match, rounds exterior corners via de Casteljau Bézier subdivision and G1 fillets, subsets to Basic Latin + Latin-1 + UI punctuation/arrows/math, and outputs both `.woff2` and `.ttf` files.
+The audit checks all 22 desktop and web files. To repeat the [spacing checks](#spacing-checks) on the fixed desktop styles, install HarfBuzz with its `hb-shape` command and run `python3 scripts/audit.py --spacing`.
 
 ---
 

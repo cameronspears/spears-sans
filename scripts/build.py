@@ -26,10 +26,12 @@ import math
 import os
 import subprocess
 import tempfile
+import unicodedata
 import urllib.request
 from pathlib import Path
 
 from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, SourceDescriptor
+from fontTools.otlLib.builder import buildLookup, buildPairPosGlyphs, buildValue
 from fontTools.pens.basePen import BasePen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
@@ -309,26 +311,55 @@ def transplant_glyph(
     dst_font["hmtx"][dst_gname] = (adv, lsb)
 
 
-def apply_geist_round_dots(font: TTFont) -> int:
+def substitutions(font: TTFont, tag: str) -> dict[str, str | list[str]]:
+    """Read substitutions by feature tag, even after subsetting strips glyph names."""
     if "GSUB" not in font:
-        return 0
+        return {}
     gsub = font["GSUB"].table
-    ss08_map: dict[str, str] = {}
+    mapping = {}
     for rec in gsub.FeatureList.FeatureRecord:
-        if rec.FeatureTag == "ss08":
+        if rec.FeatureTag == tag:
             for lidx in rec.Feature.LookupListIndex:
-                lk = gsub.LookupList.Lookup[lidx]
-                for st in lk.SubTable:
-                    if hasattr(st, "mapping"):
-                        ss08_map.update(st.mapping)
+                for st in gsub.LookupList.Lookup[lidx].SubTable:
+                    mapping.update(getattr(st, "mapping", {}))
+    return mapping
+
+
+def apply_geist_round_dots(font: TTFont) -> int:
     glyf, hmtx = font["glyf"], font["hmtx"]
     count = 0
-    for base_name, alt_name in ss08_map.items():
+    for base_name, alt_name in substitutions(font, "ss08").items():
         if base_name in glyf and alt_name in glyf:
             glyf[base_name] = copy.deepcopy(glyf[alt_name])
             hmtx[base_name] = hmtx[alt_name]
             count += 1
     return count
+
+
+def align_tabular_digits(font: TTFont, width: int, italic: bool) -> None:
+    """Keep every figure in the same cell. Some Geist italics have wider cells."""
+    cmap, glyf, hmtx = font.getBestCmap(), font["glyf"], font["hmtx"]
+    figures = substitutions(font, "tnum")
+    # At 700 the upright 8 fills 596 of 636 units. Two 8s touch at -0.04em.
+    # Composite scale must be identical in all the variable font's masters.
+    if not italic:
+        eight = glyf[figures[cmap[ord("8")]]].components[0]
+        scale = 588 / 596
+        eight.transform = [[scale, 0], [0, 1]]
+        eight.x = round(eight.x * scale + width * (1 - scale) / 2)
+    for ch in "0123456789":
+        name = figures[cmap[ord(ch)]]
+        advance, lsb = hmtx[name]
+        if advance == width:
+            continue
+        dx = round((width - advance) / 2)
+        glyph = glyf[name]
+        if glyph.isComposite():
+            for component in glyph.components:
+                component.x += dx
+        else:
+            glyph.coordinates.translate((dx, 0))
+        hmtx[name] = (width, lsb + dx)
 
 
 # ---------------------------------------------------------------------------
@@ -797,13 +828,8 @@ def add_case_and_calt(font: TTFont) -> int:
     # 2. Automatic `calt` (Chaining Contextual Subst Format 3) — ON BY DEFAULT in browsers & macOS!
     # Read real `tnum` target glyph names directly from GSUB so calt fires identically with tnum ON or OFF!
     digits = [cmap[ord(c)] for c in "0123456789" if ord(c) in cmap]
-    for rec in gsub.FeatureList.FeatureRecord:
-        if rec.FeatureTag == "tnum":
-            for lidx in rec.Feature.LookupListIndex:
-                for st in gsub.LookupList.Lookup[lidx].SubTable:
-                    if hasattr(st, "mapping"):
-                        digits.extend(st.mapping.values())
-    uppers = [cmap[ord(c)] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if ord(c) in cmap]
+    digits.extend(substitutions(font, "tnum").values())
+    uppers = [gn for cp, gn in cmap.items() if cp <= 255 and chr(cp).isupper()]
     space_g = [cmap[ord(" ")]] if ord(" ") in cmap else []
     close_triggers = sorted(set(digits + uppers + [cmap[ord(c)] for c in "%$€£¥" if ord(c) in cmap]), key=lambda g: gid_map[g])
     digits_and_uppers = sorted(set(digits + uppers), key=lambda g: gid_map[g])
@@ -1221,7 +1247,7 @@ def _glyph_edge_profile(font: TTFont, gname: str, ys: list[float]) -> tuple[list
     """Compute leftmost and rightmost outline x-coordinates of `gname` at each scanline y in `ys`."""
     glyf = font["glyf"]
     g = glyf[gname]
-    if g.numberOfContours <= 0 or g.isComposite():
+    if g.numberOfContours == 0:
         return [None] * len(ys), [None] * len(ys)
     coords, end_pts, flags = g.getCoordinates(glyf)
     polys: list[list[tuple[float, float]]] = []
@@ -1380,12 +1406,103 @@ def compute_optical_kerns(font: TTFont, swapped_chars: list[str]) -> dict[tuple[
 # GPOS Kerning cleanup & optical pair tuning
 # ---------------------------------------------------------------------------
 
+def sync_bearings(font: TTFont) -> None:
+    """Match the left edge after rounding, shearing and moving components."""
+    glyf, hmtx = font["glyf"], font["hmtx"]
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        if glyph.numberOfContours:
+            glyph.recalcBounds(glyf)
+            hmtx[name] = (hmtx[name][0], glyph.xMin)
+
+
+def kerning_groups(font: TTFont) -> dict[str, list[str]]:
+    """Accented letters with the same width share their base letter's spacing."""
+    cmap, hmtx = font.getBestCmap(), font["hmtx"]
+    groups = {name: [name] for name in cmap.values()}
+    for cp, name in cmap.items():
+        base = cmap.get(ord(unicodedata.normalize("NFD", chr(cp))[0]))
+        if base and name not in groups[base] and hmtx[base][0] == hmtx[name][0]:
+            groups[base].append(name)
+    return groups
+
+
+def _ink_bands(font: TTFont, name: str) -> dict[int, tuple[float, float]]:
+    """Bound the ink in each horizontal strip, including tips between scanlines."""
+    glyf = font["glyf"]
+    coords, ends, flags = glyf[name].getCoordinates(glyf)
+    step = font["head"].unitsPerEm / 128
+    bands = {}
+    start = 0
+    for end in ends:
+        poly = _contour_polyline(coords[start:end + 1], flags[start:end + 1], steps=12)
+        start = end + 1
+        for (x, y), (u, v) in zip(poly, poly[1:] + poly[:1]):
+            if y > v:
+                x, y, u, v = u, v, x, y
+            slope = (u - x) / (v - y) if v > y else 0
+            for row in range(math.floor(y / step), math.floor(v / step) + 1):
+                a = x + max(0, row * step - y) * slope
+                b = u - max(0, v - (row + 1) * step) * slope
+                left, right = bands.get(row, (a, b))
+                bands[row] = min(left, a, b), max(right, a, b)
+    return bands
+
+
+def spacing_floors(font: TTFont, pairs: dict[tuple[str, str], int], gap_em: float) -> dict[tuple[str, str], int]:
+    """Return only exceptions to the proposed spacing, in absolute kern units."""
+    cmap, hmtx, glyf = font.getBestCmap(), font["hmtx"], font["glyf"]
+    punctuation = ".,:;!?()[]{}-–—/'\"“”‘’$%&€£¥"
+    names = {gn for cp, gn in cmap.items() if chr(cp).isalnum() or chr(cp) in punctuation}
+    names.update(substitutions(font, "case").values())
+    gap = math.ceil(gap_em * font["head"].unitsPerEm)
+    bands = {n: _ink_bands(font, n) for n in sorted(names) if glyf[n].numberOfContours}
+    exceptions = {}
+    for left, a in bands.items():
+        advance = hmtx[left][0]
+        for right, b in bands.items():
+            origin = advance + pairs.get((left, right), 0)
+            if origin + glyf[right].xMin - glyf[left].xMax >= gap:
+                continue
+            required = max((a[y][1] - b[y][0] for y in a.keys() & b.keys()), default=-math.inf)
+            if origin < required + gap:
+                exceptions[left, right] = math.ceil(required + gap) - advance
+    return exceptions
+
+
+def _source_kerns(font: TTFont, indices: set[int]) -> dict[tuple[str, str], int]:
+    """Resolve Geist's PairPos adjustments. The first matching subtable wins per lookup."""
+    kerns = {}
+    for index in indices:
+        values = {}
+        lookup = font["GPOS"].table.LookupList.Lookup[index]
+        for st in reversed(lookup.SubTable):
+            if st.Format == 1:
+                for left, row in zip(st.Coverage.glyphs, st.PairSet):
+                    for pair in row.PairValueRecord:
+                        values[left, pair.SecondGlyph] = pair.Value1.XAdvance
+            elif st.Format == 2:
+                for left in st.Coverage.glyphs:
+                    row = st.Class1Record[st.ClassDef1.classDefs.get(left, 0)]
+                    for right in font.getGlyphOrder():
+                        cell = row.Class2Record[st.ClassDef2.classDefs.get(right, 0)]
+                        values[left, right] = cell.Value1.XAdvance
+        for key, value in values.items():
+            if value:
+                kerns[key] = kerns.get(key, 0) + value
+    return kerns
+
+
+def pair_subtables(font: TTFont, pairs: dict[tuple[str, str], int]) -> list:
+    values = {pair: (buildValue({"XAdvance": value}), None) for pair, value in pairs.items()}
+    return buildPairPosGlyphs(values, font.getReverseGlyphMap())
+
+
 def refine_gpos_kerning(font: TTFont, swapped_glyphs: set[str], custom_pairs: dict[tuple[str, str], int]) -> tuple[int, int]:
     """Remove stale Geist kerning pairs touching swapped glyphs and add optically calibrated PairPos Format 1 kerns."""
     if "GPOS" not in font:
         return 0, 0
     gpos = font["GPOS"].table
-    glyph_order = set(font.getGlyphOrder())
     removed = 0
 
     kern_lookup_indices: set[int] = set()
@@ -1427,45 +1544,13 @@ def refine_gpos_kerning(font: TTFont, swapped_glyphs: set[str], custom_pairs: di
                         del st.ClassDef2.classDefs[g]
                         removed += 1
 
-    by_first: dict[str, list[tuple[str, int]]] = {}
-    for (g1, g2), val in custom_pairs.items():
-        if val != 0 and g1 in glyph_order and g2 in glyph_order:
-            by_first.setdefault(g1, []).append((g2, val))
-
-    if not by_first:
-        return removed, 0
-
-    gid_map = font.getReverseGlyphMap()
-    sorted_first = sorted(by_first.keys(), key=lambda g: gid_map[g])
-
-    st = otTables.PairPos()
-    st.Format = 1
-    st.ValueFormat1 = 4
-    st.ValueFormat2 = 0
-    st.Coverage = otTables.Coverage()
-    st.Coverage.glyphs = sorted_first
-    st.PairSet = []
-    added = 0
-    for g1 in sorted_first:
-        pset = otTables.PairSet()
-        pset.PairValueRecord = []
-        for g2, val in sorted(by_first[g1], key=lambda x: gid_map[x[0]]):
-            pvr = otTables.PairValueRecord()
-            pvr.SecondGlyph = g2
-            v1 = otTables.ValueRecord()
-            v1.XAdvance = val
-            pvr.Value1 = v1
-            pset.PairValueRecord.append(pvr)
-            added += 1
-        pset.PairValueCount = len(pset.PairValueRecord)
-        st.PairSet.append(pset)
-    st.PairSetCount = len(st.PairSet)
-
-    new_lookup = otTables.Lookup()
-    new_lookup.LookupType = 2
-    new_lookup.LookupFlag = 0
-    new_lookup.SubTable = [st]
-    new_lookup.SubTableCount = 1
+    # Our lookup runs after Geist's, so store only the difference for inherited pairs.
+    source = _source_kerns(font, kern_lookup_indices)
+    # Keep 0.008em of clearance at the tester's minimum spacing of -0.04em.
+    exceptions = spacing_floors(font, {**source, **custom_pairs}, gap_em=0.048)
+    changes = {pair: value - source.get(pair, 0)
+               for pair, value in {**custom_pairs, **exceptions}.items()}
+    new_lookup = buildLookup(pair_subtables(font, changes))
     new_idx = len(gpos.LookupList.Lookup)
     gpos.LookupList.Lookup.append(new_lookup)
     gpos.LookupList.LookupCount = len(gpos.LookupList.Lookup)
@@ -1476,7 +1561,7 @@ def refine_gpos_kerning(font: TTFont, swapped_glyphs: set[str], custom_pairs: di
                 rec.Feature.LookupListIndex.append(new_idx)
                 rec.Feature.LookupCount = len(rec.Feature.LookupListIndex)
 
-    return removed, added
+    return removed, len(changes)
 
 
 # ---------------------------------------------------------------------------
@@ -1494,7 +1579,8 @@ def set_font_names(font: TTFont, style_name: str, weight_value: int, italic: boo
     ribbi = style_name if style_name in ("Regular", "Bold", "Italic", "Bold Italic") else ("Italic" if italic else "Regular")
 
     name_table = font["name"]
-    name_table.names = []
+    # Keep referenced design-axis and style labels when replacing the family names.
+    name_table.names = [record for record in name_table.names if record.nameID >= 256]
     records = {
         0: (
             "Spears Sans (Copyright 2026 Cameron Spears). Based on Geist (Copyright 2023 Vercel Inc.) and "
@@ -1515,6 +1601,7 @@ def set_font_names(font: TTFont, style_name: str, weight_value: int, italic: boo
     }
     for nid, text in records.items():
         name_table.setName(text, nid, 3, 1, 0x0409)
+    name_table.removeUnusedNames(font)
 
     font["OS/2"].usWeightClass = weight_value
     # fsSelection bits: 0x01 ITALIC, 0x20 BOLD, 0x40 REGULAR, 0x80 USE_TYPO_METRICS
@@ -1624,8 +1711,19 @@ def build_weight(
                 shear_glyphs(atk_at[w], -ITALIC_TAN, pivot)
         return atk_at[w]
 
+    old_i_width = geist["hmtx"][gcmap[ord("I")]][0]
     for ch, spec in optical_specs.items():
         transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, gcmap[ord(ch)], **spec)
+
+    # The round-dot feature replaces Ï. Move the marks after that substitution.
+    dots = apply_geist_round_dots(geist)
+    new_i_width = geist["hmtx"][gcmap[ord("I")]][0]
+    for ch in "ÌÍÎÏ":
+        name = gcmap[ord(ch)]
+        for component in geist["glyf"][name].components:
+            if component.glyphName != gcmap[ord("I")]:
+                component.x += round((new_i_width - old_i_width) / 2)
+        geist["hmtx"][name] = (new_i_width, geist["hmtx"][name][1])
 
     tab_adv, _ = geist["hmtx"]["zero.tf"]
     tab_specs: dict[str, dict] = {
@@ -1636,8 +1734,8 @@ def build_weight(
     for ch, tf_gname in TABULAR_DIGIT_SWAPS.items():
         if tf_gname in geist["glyf"]:
             transplant_glyph(atk_for(ch), acmap[ord(ch)], geist, tf_gname, cap_scale, fixed_advance=tab_adv, **tab_specs[ch])
+    align_tabular_digits(geist, tab_adv, italic)
 
-    dots = apply_geist_round_dots(geist)
     align_operators_and_quotes(geist)
     ui_syms = add_ui_symbols(geist, geist_stem)
     case_cnt = add_case_and_calt(geist)
@@ -1647,14 +1745,20 @@ def build_weight(
     if italic:
         shear_glyphs(geist, ITALIC_TAN, pivot)
 
-    # Solve 2D contour-distance optical kerning on final rounded (and italic-sheared) outlines.
-    swapped_chars = list(optical_specs.keys())
-    swapped_gnames = {gcmap[ord(c)] for c in swapped_chars}
-    optical_kerns = compute_optical_kerns(geist, swapped_chars)
-    removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, optical_kerns)
-
     set_font_names(geist, style, weight, italic=italic)
     subset_font(geist)
+    sync_bearings(geist)
+
+    # Solve on final outlines, including every accented version of a swapped letter.
+    swapped_chars = list(optical_specs.keys())
+    groups = kerning_groups(geist)
+    swapped_gnames = {name for c in swapped_chars for name in groups[gcmap[ord(c)]]}
+    optical_kerns = {
+        (left, right): value
+        for (a, b), value in compute_optical_kerns(geist, swapped_chars).items()
+        for left in groups[a] for right in groups[b]
+    }
+    removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, optical_kerns)
 
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     DESKTOP_DIR.mkdir(parents=True, exist_ok=True)

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Spears Sans – a UI typeface that won't let you mix up 1 and l</title>
+<title>Spears Sans – a UI typeface for prices, IDs, and small text</title>
 <meta name="description" content="Spears Sans is an open-source UI typeface for dashboards, price tables, and dense web apps. Geist's clean Swiss shapes with Atkinson Hyperlegible's hard-to-confuse letters." />
 <link rel="icon" href="data:," />
 <link rel="stylesheet" href="./spears-tokens.css" />
 <style>
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Regular.woff2?v=2.5) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Medium.woff2?v=2.5) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBold.woff2?v=2.5) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Bold.woff2?v=2.5) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Italic.woff2?v=2.5) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.5) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.5) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.5) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Display"; src: url(./fonts/SpearsDisplay-Regular.woff2?v=2.6) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Regular.woff2?v=2.7) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Medium.woff2?v=2.7) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBold.woff2?v=2.7) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Bold.woff2?v=2.7) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Italic.woff2?v=2.7) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.7) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.7) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.7) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Display"; src: url(./fonts/SpearsDisplay-Regular.woff2?v=2.7) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 
-  /* Colour, space, radius, depth and motion all come from spears-tokens.css (Spears System). Layout only here. */
+  /* Color, space, radius, depth and motion all come from spears-tokens.css (Spears System). Layout only here. */
   :root { --gutter:var(--space-4); --rhythm:var(--space-8); --control:48px; }
   @media (min-width: 720px) { :root { --gutter:var(--space-6); --rhythm:var(--space-9); --control:40px; } }
 
@@ -77,7 +77,7 @@
   .seg button { flex: 1; min-width: 0; padding: 0 var(--space-3); border-color: var(--border); color: var(--ink-muted); font-weight: 400; }
   .seg button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--ink-inverse); font-weight: 600; }
   .presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .stage { width: 100%; min-height: 160px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.02em; resize: vertical; }
+  .stage { width: 100%; min-height: 160px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; resize: vertical; }
 
   /* what makes it different */
   .features { display: grid; gap: var(--space-4); }
@@ -108,8 +108,11 @@
 
   /* spears display pairing */
   .display-pair { display: grid; gap: var(--space-5); padding: var(--space-6); }
-  .display-headline { font-family: "Spears Display", var(--font-sans); font-size: clamp(32px, 5.2vw, 56px); line-height: 0.96; letter-spacing: -0.015em; text-transform: uppercase; text-wrap: balance; }
+  .display-headline { font-family: "Spears Display", var(--font-sans); font-size: clamp(32px, 5.2vw, 56px); line-height: 0.96; letter-spacing: -0.015em; text-wrap: balance; }
   .display-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 360px) {
+    .card, .feature { padding-inline: var(--space-4); }
+  }
 
   /* get it */
   .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
@@ -129,17 +132,17 @@
 
   <section class="wrap hero" aria-labelledby="hero-heading">
     <span class="label">Open-source UI typeface</span>
-    <h1 id="hero-heading">A UI typeface that won't let you mix up 1 and l.</h1>
-    <p class="lede">Spears Sans is a typeface for screens where a misread character costs you something – a wrong price, a wrong order ID, a wrong trade. It looks like a sharp, modern Swiss sans. It reads like a font built for legibility. You don't have to pick one.</p>
+    <h1 id="hero-heading">A UI typeface for prices, IDs, and small text.</h1>
+    <p class="lede">Read the order ID Il1O0. The capital I has bars, the lowercase l has a curved tail, and the 1 has a foot. The zero is narrower than the O.</p>
     <div class="contact">
       <a class="primary" href="https://github.com/cameronspears/spears-sans/tree/main/fonts">Download the font</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans">View on GitHub</a>
     </div>
     <dl class="stats">
       <div><dt>4 weights</dt><dd class="label">Each with a real italic</dd></div>
-      <div><dt>31.4 KB</dt><dd class="label">Two weights for the web</dd></div>
-      <div><dt>45.9 KB</dt><dd class="label">One variable font, 400 to 700</dd></div>
-      <div><dt>0.0%</dt><dd class="label">Weight mismatch between sources</dd></div>
+      <div><dt>34.3 KiB</dt><dd class="label">Two weights for the web</dd></div>
+      <div><dt>49.2 KiB</dt><dd class="label">One variable font, 400 to 700</dd></div>
+      <div><dt>0 overlaps</dt><dd class="label">123,008 letter and digit pairs</dd></div>
     </dl>
   </section>
 </div>
@@ -187,7 +190,7 @@
       <div class="presets" role="group" aria-label="Sample text">
         <button class="chip" type="button" data-text="Il1 O0 69 QJ q – Quick 1,069 deals right now.">Look-alikes</button>
         <button class="chip" type="button" data-text="$1,609,010.69  +$10,096.21  (+0.63%)  Order #1069-IL0">Prices and IDs</button>
-        <button class="chip" type="button" data-text="Meeting 12:30–14:00 (ROOM 4B)  ⌘K ⇧⏎ ⌥⌫ ✓ ✕">Times and keys</button>
+        <button class="chip" type="button" data-text="Meeting 12:30–14:00 (ROOM 4B)  ⌘K ⇧⏎ ⌥⌫ &#x2713; &#x2715;">Times and keys</button>
         <button class="chip" type="button" data-text="Pack my box with five dozen liquor jugs. 0123456789">Pangram</button>
       </div>
       <textarea id="stage" class="stage" rows="3" aria-label="Type tester" spellcheck="false">Il1 O0 69 QJ q – Quick 1,069 deals right now.</textarea>
@@ -197,18 +200,18 @@
   <section aria-labelledby="diff-heading">
     <div class="section-head">
       <h2 id="diff-heading">What makes it different</h2>
-      <p class="aside">Spears Sans takes the structure of Geist Sans and swaps in the look-alike letters from Atkinson Hyperlegible Next. Every borrowed letter is reweighted and resized to match its neighbors, so it never reads like a ransom note.</p>
+      <p class="aside">Spears Sans combines Geist Sans with select letters and digits from Atkinson Hyperlegible Next.</p>
     </div>
     <ul class="features">
       <li class="feature">
         <div class="glyph" aria-hidden="true">Il1 O0</div>
-        <h3>Look-alikes you can't mix up</h3>
+        <h3>Similar characters</h3>
         <p><strong>I</strong> has serifs, <strong>l</strong> has a tail, <strong>1</strong> has a flag, and <strong>0</strong> is a clean narrow oval. <strong>6</strong>, <strong>9</strong>, <strong>J</strong>, and <strong>q</strong> get the same treatment.</p>
       </li>
       <li class="feature">
-        <div class="glyph" aria-hidden="true">HIl</div>
-        <h3>No ransom-note effect</h3>
-        <p>Borrowed letters match Geist's cap height and stroke thickness exactly, so nothing looks heavier or shorter than its neighbors.</p>
+        <div class="glyph" aria-hidden="true">IÍÎÏ</div>
+        <h3>Accented capitals</h3>
+        <p>Ì, Í, Î, and Ï have the same width as I. Each accent sits above the I.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">ij.!?</div>
@@ -221,7 +224,7 @@
         <p>Colons, dashes, and brackets move up to sit centered next to numbers and capitals, so times look right without any extra work.</p>
       </li>
       <li class="feature">
-        <div class="glyph" aria-hidden="true">⌘ ⇧ ⏎ ✓</div>
+        <div class="glyph" aria-hidden="true">⌘ ⇧ ⏎ &#x2713;</div>
         <h3>Keyboard symbols built in</h3>
         <p>Command, shift, return, check, and the rest match the font's weight, so your command palette doesn't fall back to a system font.</p>
       </li>
@@ -249,7 +252,7 @@
   <section aria-labelledby="table-heading">
     <div class="section-head">
       <h2 id="table-heading">Numbers that line up</h2>
-      <p class="aside">Tabular figures keep price columns aligned to the pixel. Run your eye down any column.</p>
+      <p class="aside">Turn on tabular numbers to give every digit the same width, even in italics.</p>
     </div>
     <div class="card table-wrap">
       <table>
@@ -273,21 +276,21 @@
       <span>abcdefghijklmnopqrstuvwxyz</span>
       <span>0123456789 $ € £ % + − × ÷ = ≠ ≤ ≥ ≈</span>
       <span>.,:;!? '" () [] {} / \ | @ # &amp; * ~ ^ _</span>
-      <span>← → ↑ ↓ ⌘ ⇧ ⌥ ⌃ ⏎ ⌫ ✓ ✕</span>
+      <span>← → ↑ ↓ ⌘ ⇧ ⌥ ⌃ ⏎ ⌫ &#x2713; &#x2715;</span>
     </div>
   </section>
 
   <section aria-labelledby="display-heading">
     <div class="section-head">
       <h2 id="display-heading">Pair it with Spears Display</h2>
-      <p class="aside">Need loud poster headlines above calm Spears Sans copy? Spears Display is a hand-cut black companion face tuned with the same warm corners, clean narrow zeros, centered colons, and optical kerning.</p>
+      <p class="aside">Spears Display sets headlines in capitals, even when you type in lowercase.</p>
     </div>
     <div class="card display-pair">
-      <div class="display-headline">Built to be clear,<br>designed to stay<br>out of your way.</div>
-      <p class="aside">Headlines grab attention like a poster. Body copy stays calm and effortless to read. Both share the same vertical rhythm, centered 12:30 punctuation, and clean narrow zeros — 29.0 KB for the web.</p>
+      <div class="display-headline">Café hours<br>12:30–18:00</div>
+      <p class="aside">Type “Café hours” and you’ll see “CAFÉ HOURS,” including the accent on É.</p>
       <div class="display-meta">
-        <span>Spears Display · 29.0 KB woff2</span>
-        <span>4,117 optical kerning pairs</span>
+        <span>Spears Display · 23.6 KiB WOFF2</span>
+        <span>0 overlaps in 4,356 capital and digit pairs</span>
         <span>Free under SIL OFL 1.1</span>
       </div>
     </div>
