@@ -25,6 +25,10 @@ Spears Sans is a screen typeface for prices, order IDs, and small text. Spears D
 
 Sans comes in Regular, Medium, SemiBold, and Bold, each with an italic. The two variable fonts cover weights 400 to 700. Turn on tabular numbers to give every digit the same width within a weight and style.
 
+## What's new in Spears Display 1.100
+
+We redrew 16 capitals. Look for the straight leg on `R`, the level ends of `E`, and the round `O` in [the demo](https://cameronspears.github.io/spears-sans/#display-heading). We also evened out the gap above 26 accented letters, including `É`, `Î`, and `Ñ`. The family name and filenames stayed the same.
+
 ## How to get started
 
 Try the [demo](https://cameronspears.github.io/spears-sans/), then choose desktop or web fonts.
@@ -72,7 +76,7 @@ body {
 
 ## Spacing checks
 
-Compared with the [previous build](https://github.com/cameronspears/spears-sans/commit/aa67eec), overlaps fell from 3,443 to 0 at normal spacing and from 5,310 to 0 at tight spacing. [See the letters and prices before and after](assets/spacing-proof.png).
+Compared with [build aa67eec](https://github.com/cameronspears/spears-sans/commit/aa67eec), overlaps fell from 3,443 to 0 at normal spacing and from 5,310 to 0 at tight spacing. [See the letters and prices before and after](assets/spacing-proof.png).
 
 The [audit](scripts/audit.py) checks the nine fixed desktop styles. It pairs each letter and digit with every other one and with itself. The set includes A–Z, a–z, 0–9, and the letters from `À` through `ÿ`. For Display it uses capitals and digits only.
 
@@ -100,7 +104,7 @@ Every weight is solved on its own, so Regular, Medium, SemiBold, and Bold stay c
 
 ### Weights and file sizes
 
-Sizes are approximate. Regular and SemiBold together take 34.3 KiB on the web. Spears Display takes 23.6 KiB on the web and 43.6 KiB on desktop.
+Sizes are approximate. Regular and SemiBold together take 34.3 KiB on the web. Spears Display takes 22.2 KiB on the web and 43.2 KiB on desktop.
 
 | Weight | Style | Geist Stem | Solved Atkinson `wght` (per letter) | Outer Corner Radius | Tabular Digit Width | Web (`.woff2`) | Desktop (`.ttf`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |

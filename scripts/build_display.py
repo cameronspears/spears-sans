@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import copy
+import math
+import string
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -43,6 +46,78 @@ SUBSET_UNICODES = (
     "U+2122,"
     "U+2212"
 )
+
+
+# Outlines in 2048 units per em. Straight stems run from 0 to 1490.
+# Each contour starts with a move. A pair draws a line and four coordinates
+# draw a quadratic curve (control point, then endpoint).
+CAPITAL_OUTLINES = {
+    "A": [
+        [(9, 0), (462, 1490), (1056, 1490), (1519, 0), (1028, 0), (961, 268), (539, 268), (474, 0)],
+        [(604, 580), (890, 580), (762, 1144), (732, 1144)],
+    ],
+    "E": [
+        [(127, 0), (127, 1490), (1147, 1490), (1147, 1149), (582, 1149), (582, 908), (1097, 908),
+         (1097, 587), (582, 587), (582, 343), (1161, 343), (1161, 0)],
+    ],
+    "F": [
+        [(130, 0), (130, 1490), (1140, 1490), (1140, 1142), (592, 1142), (592, 887), (1088, 887),
+         (1088, 548), (592, 548), (592, 0)],
+    ],
+    "H": [
+        [(123, 0), (123, 1490), (589, 1490), (589, 953), (944, 953), (944, 1490), (1410, 1490),
+         (1410, 0), (944, 0), (944, 569), (589, 569), (589, 0)],
+    ],
+    "I": [
+        [(113, 0), (113, 1490), (581, 1490), (581, 0)],
+    ],
+    "K": [
+        [(125, 0), (125, 1490), (578, 1490), (578, 928), (951, 1490), (1469, 1490), (975, 831),
+         (1513, 0), (977, 0), (666, 524), (578, 411), (578, 0)],
+    ],
+    "L": [
+        [(130, 0), (130, 1490), (595, 1490), (595, 367), (1144, 367), (1144, 0)],
+    ],
+    "M": [
+        [(144, 0), (144, 1490), (793, 1490), (1025, 545), (1049, 545), (1281, 1490), (1930, 1490),
+         (1930, 0), (1504, 0), (1504, 916), (1256, 0), (818, 0), (570, 916), (570, 0)],
+    ],
+    "N": [
+        [(118, 0), (118, 1490), (632, 1490), (1064, 624), (1051, 1006), (1051, 1490), (1472, 1490),
+         (1472, 0), (963, 0), (526, 859), (539, 469), (539, 0)],
+    ],
+    "P": [
+        [(126, 0), (126, 1490), (788, 1490), (1370, 1490, 1370, 981), (1370, 465, 798, 465),
+         (585, 465), (585, 0)],
+        [(585, 793), (751, 793), (930, 793, 930, 979), (930, 1164, 751, 1164), (585, 1164)],
+    ],
+    "R": [
+        [(122, 0), (122, 1490), (813, 1490), (1372, 1490, 1372, 1018), (1372, 707, 1116, 590),
+         (1458, 0), (943, 0), (683, 511), (582, 511), (582, 0)],
+        [(582, 810), (748, 810), (929, 810, 929, 995), (929, 1174, 747, 1174), (582, 1174)],
+    ],
+    "T": [
+        [(20, 1123), (20, 1490), (1196, 1490), (1196, 1123), (842, 1123), (842, 0), (374, 0),
+         (374, 1123)],
+    ],
+    "V": [
+        [(7, 1490), (502, 1490), (731, 405), (749, 405), (968, 1490), (1433, 1490), (1017, 0),
+         (423, 0)],
+    ],
+    "W": [
+        [(10, 1490), (472, 1490), (598, 536), (620, 536), (773, 1490), (1219, 1490), (1372, 536),
+         (1394, 536), (1520, 1490), (1976, 1490), (1677, 0), (1148, 0), (996, 812), (844, 0),
+         (315, 0)],
+    ],
+    "Y": [
+        [(1, 1490), (505, 1490), (722, 857), (941, 1490), (1429, 1490), (944, 541), (944, 0),
+         (481, 0), (481, 541)],
+    ],
+    "Z": [
+        [(51, 0), (51, 339), (673, 1149), (78, 1149), (78, 1490), (1223, 1490), (1223, 1153),
+         (598, 343), (1240, 343), (1240, 0)],
+    ],
+}
 
 
 def ensure_source() -> Path:
@@ -112,19 +187,17 @@ def erode_and_condense_display(
     dx_erode: float = 24.0,
     dy_erode: float = 16.0,
     x_scale: float = 0.92,
+    *,
+    glyph_names: list[str] | None = None,
 ) -> None:
-    """
-    Exact Minkowski anisotropic stroke trimming via GEOS/Shapely (`buffer(-1)` in normalized
-    erode coordinates). Guaranteed zero self-intersections, zero bowties, and zero stray
-    corner spikes across all 212 glyphs, while opening tight inner counters cleanly.
-    """
+    """Inset the ink in normalized coordinates, then scale the outline and advance together."""
     from shapely.affinity import scale as shp_scale
     from shapely.geometry import MultiPolygon, Polygon
     from shapely.ops import unary_union
 
     glyf = font["glyf"]
     hmtx = font["hmtx"]
-    for gn in font.getGlyphOrder():
+    for gn in font.getGlyphOrder() if glyph_names is None else glyph_names:
         g = glyf[gn]
         if g.isComposite():
             # The component outlines shrink separately. Scale only their offsets and cell.
@@ -253,15 +326,6 @@ def harmonize_display_sidebearings(font: TTFont) -> None:
     set_sb("6", 36, 32)
     set_sb("9", 32, 36)
 
-    # Bowlby draws the accented I's as standalone outlines. Align their stems with I.
-    base = cmap[ord("I")]
-    for ch in "ÌÍÎÏ":
-        name = cmap[ord(ch)]
-        glyph = glyf[name]
-        stem_left = min(x for x, y in glyph.coordinates if y < font["OS/2"].sCapHeight)
-        glyph.coordinates.translate((glyf[base].xMin - stem_left, 0))
-        hmtx[name] = hmtx[base]
-
     # Optically center `:`, `-`, `–`, `—`, `(`, `)`, `[`, `]` on the cap/figure midline (~735u vs ~750u cap center)
     # so hero timestamps (`12:30–14:00`), parens `(ROOM 4B)`, and brackets `[100%]` never droop.
     target_cy = 735.0
@@ -279,6 +343,72 @@ def harmonize_display_sidebearings(font: TTFont) -> None:
             coords, _, _ = g.getCoordinates(glyf)
             g.coordinates = GlyphCoordinates([(x, y + dy) for x, y in coords])
             g.recalcBounds(glyf)
+
+
+def draw_capitals_and_digits(font: TTFont) -> None:
+    """Keep the original advances and punctuation while redrawing the headline forms."""
+    cmap, glyf = font.getBestCmap(), font["glyf"]
+    chars = string.ascii_uppercase + "ÆÐÞØ" + string.digits
+    retained = [cmap[ord(ch)] for ch in chars if ch not in CAPITAL_OUTLINES]
+    # Trim the rounded forms and restore their height about the optical midline.
+    inset_y = 14
+    erode_and_condense_display(font, 19, inset_y, 1, glyph_names=retained)
+    for name in retained:
+        glyph = glyf[name]
+        glyph.coordinates = GlyphCoordinates([
+            (x, round((y - 740) * 1500 / (1500 - 2 * inset_y) + 740))
+            for x, y in glyph.coordinates
+        ])
+
+    for ch, contours in CAPITAL_OUTLINES.items():
+        pen = TTGlyphPen(None)
+        for start, *segments in contours:
+            pen.moveTo(start)
+            for point in segments:
+                if len(point) == 2:
+                    pen.lineTo(point)
+                else:
+                    pen.qCurveTo(point[:2], point[2:])
+            pen.closePath()
+        glyf[cmap[ord(ch)]] = pen.glyph()
+
+    ss_build.round_exterior_corners(font, radius=25, glyph_names=[cmap[ord(ch)] for ch in chars])
+
+
+def align_display_accents(font: TTFont) -> None:
+    """Rebuild accented capitals with their final base and a 176-unit gap above it."""
+    cmap, glyf, hmtx = font.getBestCmap(), font["glyf"], font["hmtx"]
+    for cp, name in cmap.items():
+        ch = chr(cp)
+        base = unicodedata.normalize("NFD", ch)[0]
+        if not ch.isupper() or base == ch or base not in string.ascii_uppercase or ch == "Ç":
+            continue
+        # The source mixes composite letters with accents drawn into the base.
+        coords, ends, flags = glyf[name].getCoordinates(glyf)
+        marks = []
+        start = 0
+        for end in ends:
+            points = coords[start:end + 1]
+            if min(y for x, y in points) > 1550:
+                marks.append((points, flags[start:end + 1]))
+            start = end + 1
+        if not marks:
+            raise ValueError(f"Missing accent above {ch}")
+        base_name = cmap[ord(base)]
+        glyph = copy.deepcopy(glyf[base_name])
+        glyph.recalcBounds(glyf)
+        xs, ys = zip(*(point for points, _ in marks for point in points))
+        offset = (glyph.xMin + glyph.xMax - min(xs) - max(xs)) / 2
+        # On the narrow I, snap half units to the right to preserve its accent spacing.
+        dx = math.ceil(offset) if base == "I" else round(offset)
+        dy = glyph.yMax + 176 - min(ys)
+        for points, mask in marks:
+            glyph.coordinates.extend(GlyphCoordinates([(x + dx, y + dy) for x, y in points]))
+            glyph.flags.extend(mask)
+            glyph.endPtsOfContours.append(len(glyph.coordinates) - 1)
+            glyph.numberOfContours += 1
+        glyf[name] = glyph
+        hmtx[name] = hmtx[base_name]
 
 
 def compute_full_display_kerns(font: TTFont) -> dict[tuple[str, str], int]:
@@ -433,6 +563,8 @@ def install_display_gpos_kerning(font: TTFont, kerns: dict[tuple[str, str], int]
 def set_display_names_and_metrics(font: TTFont) -> None:
     family = "Spears Display"
     ps_name = "SpearsDisplay-Regular"
+    version = "1.100"
+    font["head"].fontRevision = float(version)
     name_table = font["name"]
     name_table.names = []
     records = {
@@ -443,9 +575,9 @@ def set_display_names_and_metrics(font: TTFont) -> None:
         ),
         1: family,
         2: "Regular",
-        3: f"1.000;SPRS;{ps_name}",
+        3: f"{version};SPRS;{ps_name}",
         4: family,
-        5: "Version 1.000",
+        5: f"Version {version}",
         6: ps_name,
         9: "Cameron Spears (display companion to Spears Sans, based on Bowlby One)",
         13: "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
@@ -479,7 +611,7 @@ def set_display_names_and_metrics(font: TTFont) -> None:
 
 def main() -> None:
     src_path = ensure_source()
-    font = TTFont(src_path)
+    font = TTFont(src_path, recalcTimestamp=False)
     use_capitals(font)
 
     opts = Options()
@@ -501,7 +633,9 @@ def main() -> None:
 
     erode_and_condense_display(font, dx_erode=24.0, dy_erode=16.0, x_scale=0.92)
     harmonize_display_sidebearings(font)
-    corners, _ = ss_build.round_exterior_corners(font, radius=34.0)
+    ss_build.round_exterior_corners(font, radius=34.0)
+    draw_capitals_and_digits(font)
+    align_display_accents(font)
     ss_build.sync_bearings(font)
     added_kerns = install_display_gpos_kerning(font, compute_full_display_kerns(font))
     set_display_names_and_metrics(font)
@@ -513,14 +647,14 @@ def main() -> None:
     ttf_path = DESKTOP_DIR / "SpearsDisplay-Regular.ttf"
     woff2_path = WEB_DIR / "SpearsDisplay-Regular.woff2"
     font.save(ttf_path)
-    wf = TTFont(ttf_path)
+    wf = TTFont(ttf_path, recalcTimestamp=False)
     wf.flavor = "woff2"
     wf.save(woff2_path)
     (DOCS_FONTS_DIR / "SpearsDisplay-Regular.woff2").write_bytes(woff2_path.read_bytes())
 
     print(
-        f"Spears Display Regular: corners={corners} (r=34u @ 2048 UPM) | kern=+{added_kerns} | "
-        f"{woff2_path.stat().st_size/1024:.1f} KB woff2 / {ttf_path.stat().st_size/1024:.1f} KB ttf"
+        f"Spears Display Regular: kern=+{added_kerns} | "
+        f"{woff2_path.stat().st_size/1024:.1f} KiB woff2 / {ttf_path.stat().st_size/1024:.1f} KiB ttf"
     )
 
 

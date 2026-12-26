@@ -1088,6 +1088,8 @@ def round_exterior_corners(
     font: TTFont,
     radius: float,
     corner_mask: dict[str, list[list[bool]]] | None = None,
+    *,
+    glyph_names: list[str] | None = None,
 ) -> tuple[int, dict[str, list[list[bool]]]]:
     """
     Round convex exterior corners using true de Casteljau Bezier subdivision and G1 fillets.
@@ -1099,7 +1101,7 @@ def round_exterior_corners(
     glyf = font["glyf"]
     rounded = 0
     recorded_mask: dict[str, list[list[bool]]] = {}
-    for gname in font.getGlyphOrder():
+    for gname in font.getGlyphOrder() if glyph_names is None else glyph_names:
         glyph = glyf[gname]
         if glyph.numberOfContours <= 0 or glyph.isComposite():
             continue

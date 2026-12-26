@@ -9,6 +9,7 @@ import string
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from itertools import product
 from pathlib import Path
 
@@ -191,6 +192,20 @@ def check_display_font(path: Path) -> list[str]:
     for ch in string.ascii_lowercase + "àáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ":
         if ord(ch) not in cmap or cmap[ord(ch)] != cmap.get(ord(ch.upper())):
             errs.append(f"{path.name}: {ch} should display as {ch.upper()}")
+    # Standalone accents used to keep the old letter shape and sit at different heights.
+    for ch in "ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸ":
+        base = unicodedata.normalize("NFD", ch)[0]
+        if ord(ch) not in cmap or ord(base) not in cmap:
+            errs.append(f"{path.name}: missing {ch} or {base}")
+            continue
+        letter = glyf[cmap[ord(base)]]
+        points, ends, flags = glyf[cmap[ord(ch)]].getCoordinates(glyf)
+        n = len(letter.coordinates)
+        if (points[:n] != list(letter.coordinates) or flags[:n] != letter.flags
+                or ends[:letter.numberOfContours] != letter.endPtsOfContours):
+            errs.append(f"{path.name}: {ch} must use the same outline as {base}")
+        if len(points) <= n or min(y for x, y in points[n:]) - letter.yMax != 176:
+            errs.append(f"{path.name}: expected a 176-unit gap above {base} in {ch}")
     sharp_s = cmap.get(ord("ß"))
     if not sharp_s or [c.glyphName for c in getattr(glyf[sharp_s], "components", [])] != [cmap[ord("S")]] * 2:
         errs.append(f"{path.name}: ß should display as SS")

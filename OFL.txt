@@ -2,6 +2,9 @@ Spears Sans (Copyright 2026 Cameron Spears)
 Based on Geist (Copyright 2023 Vercel Inc., https://vercel.com/font)
 and Atkinson Hyperlegible Next (Copyright 2024 Braille Institute of America, Inc., https://www.brailleinstitute.org/freefont).
 
+Spears Display (Copyright 2026 Cameron Spears)
+Based on Bowlby One (Copyright 2011 Vernon Adams).
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
