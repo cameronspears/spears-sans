@@ -145,6 +145,21 @@ python3 scripts/audit.py
 
 The audit checks all 22 desktop and web files. To repeat the [spacing checks](#spacing-checks) on the fixed desktop styles, install HarfBuzz with its `hb-shape` command and run `python3 scripts/audit.py --spacing`.
 
+### Check copies in other projects
+
+Run `python3 scripts/audit.py --copies copies.csv` before a release. The audit uses
+[GitHub CLI](https://cli.github.com/) to compare the files on each project’s default branch
+with the fonts in this checkout. It reports missing or changed copies and leaves every project untouched.
+
+Keep your inventory outside the repository. Replace these example paths with your own.
+For fonts embedded in CSS, count the WOFF2 entries from 1.
+
+```csv
+repository,location,matching_source
+owner/project,public/SpearsSans.woff2,fonts/web/SpearsSans[wght].woff2
+owner/project,theme.css @font-face 1,fonts/web/SpearsSans-Regular.woff2
+```
+
 ---
 
 ## License

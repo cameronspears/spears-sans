@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import base64
+import csv
 import json
 import os
+import re
 import string
 import subprocess
 import sys
@@ -416,6 +419,60 @@ def render_proof(out_path: Path) -> None:
         os.unlink(html_path)
 
 
+def check_copies(inventory: Path) -> list[str]:
+    """Check each project's default branch without downloading the project."""
+    projects: dict[str, dict[str, str]] = {}
+    with inventory.open(encoding="utf-8-sig", newline="") as file:
+        for line, row in enumerate(csv.DictReader(file), 2):
+            repo, location, source = (row.get(key) for key in ("repository", "location", "matching_source"))
+            if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo or "") or not location or not source:
+                return [f"Invalid copy on line {line}. Use owner/project, location, and matching_source."]
+            if not re.fullmatch(r"fonts/(web|desktop)/[\w.\[\]-]+\.(ttf|woff2)", source):
+                return [f"Expected a source font on line {line}."]
+            copies = projects.setdefault(repo, {})
+            if location in copies:
+                return [f"Duplicate location on line {line}."]
+            copies[location] = source
+    if not projects:
+        return ["The inventory contains no copies."]
+
+    def api(repo: str, resource: str):
+        return json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/git/{resource}"]))
+
+    errors = []
+    for repo, copies in projects.items():
+        tree = api(repo, "trees/HEAD?recursive=1")
+        if tree["truncated"]:
+            errors.append(f"{repo} returned an incomplete file list.")
+            continue
+        blobs = {item["path"]: item["sha"] for item in tree["tree"] if item["type"] == "blob"}
+        embedded = {}
+        for location, source in copies.items():
+            path, marker, index = location.rpartition(" @font-face ")
+            label = f"{repo} {location}"
+            digest = blobs.get(path if marker else location)
+            if not digest or not (ROOT / source).is_file():
+                errors.append(f"{label} or {source} is missing.")
+                continue
+            if marker:
+                if digest not in embedded:
+                    css = base64.b64decode(api(repo, f"blobs/{digest}")["content"])
+                    embedded[digest] = re.findall(rb"data:font/woff2;base64,([\w+/=]+)", css)
+                faces = embedded[digest]
+                if not index.isdecimal() or not 1 <= int(index) <= len(faces):
+                    errors.append(f"{label} is missing.")
+                    continue
+                matches = base64.b64decode(faces[int(index) - 1], validate=True) == (ROOT / source).read_bytes()
+            else:
+                matches = digest == subprocess.check_output(
+                    ["git", "hash-object", "--no-filters", str(ROOT / source)], text=True
+                ).strip()
+            if not matches:
+                errors.append(f"{label} differs from {source}.")
+    print(f"Checked {sum(map(len, projects.values()))} copies across {len(projects)} projects.")
+    return errors
+
+
 def main() -> None:
     all_errs: list[str] = []
     for stem, weight, italic in EXPECTED_STATIC:
@@ -427,6 +484,15 @@ def main() -> None:
 
     all_errs.extend(check_display_font(DESKTOP / "SpearsDisplay-Regular.ttf"))
     all_errs.extend(check_display_font(WEB / "SpearsDisplay-Regular.woff2"))
+
+    if "--copies" in sys.argv:
+        args = sys.argv[sys.argv.index("--copies") + 1:]
+        if not args:
+            sys.exit("Pass a CSV file after --copies.")
+        try:
+            all_errs.extend(check_copies(Path(args[0])))
+        except (OSError, ValueError, subprocess.CalledProcessError, csv.Error) as error:
+            sys.exit(f"Couldn't check the font copies. {error}")
 
     if "--spacing" in sys.argv:
         for stem, _, _ in EXPECTED_STATIC:
