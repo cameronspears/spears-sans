@@ -8,14 +8,8 @@
 <link rel="icon" href="data:," />
 <link rel="stylesheet" href="./spears-tokens.css" />
 <style>
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Regular.woff2?v=2.7) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Medium.woff2?v=2.7) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBold.woff2?v=2.7) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Bold.woff2?v=2.7) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Italic.woff2?v=2.7) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.7) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.7) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
-  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.7) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-Adaptive.woff2) format("woff2"); font-weight: 390 700; font-display: swap; }
+  @font-face { font-family: "Spears Sans"; src: url("./fonts/SpearsSans-Italic[wght].woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
   @font-face { font-family: "Spears Sans Heading"; src: url(./fonts/SpearsSansHeading-Medium.woff2) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
   @font-face { font-family: "Spears Display"; src: url(./fonts/SpearsDisplay-Regular.woff2?v=1.100) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 
@@ -37,6 +31,15 @@
   .aside { max-width: 56ch; font: var(--type-lead); }
   .cuts, .features, .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
   .cuts { container-type: inline-size; }
+  .cuts span, .w-sample { font-optical-sizing: none; }
+  .stage { overflow-wrap: anywhere; }
+  @media (max-width: 53.99rem) and (min-height: 34rem) {
+    .tester .stage { position: sticky; top: 4px; z-index: 1; min-height: min(2.6lh, 27svh); max-height: 27svh; }
+    .tester :is(input, button) { scroll-margin-block-start: calc(27svh + 16px); }
+  }
+  .control:has(:disabled) { color: var(--ink-muted); }
+  .control :disabled { cursor: default; }
+  .tester .seg button { min-height: var(--control-height); }
   .cuts span { display: block; font: 500 14cqi/1.2 var(--font-sans); letter-spacing: var(--track-display); margin-inline-start: -.055em; }
   .cuts figure + figure span { font-family: var(--font-headline); }
   .cuts figcaption { margin-top: var(--space-4); }
@@ -47,7 +50,8 @@
   input[type="range"] { margin: 0; width: 100%; min-width: 0; cursor: pointer; }
   .seg { gap: var(--space-1); }
   .seg button { flex: 1; padding: 0 var(--space-2); color: var(--ink-muted); }
-  .seg button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px currentColor; }
+  .seg button:disabled { opacity: .6; box-shadow: none; }
+  .seg button[aria-pressed="true"]:enabled { color: var(--ink); box-shadow: inset 0 -2px currentColor; }
   .presets { gap: 0 var(--space-5); }
   .chip { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: .22em; }
   .chip:hover { text-decoration-color: currentColor; }
@@ -76,7 +80,6 @@
   @media (min-width: 54rem) {
     .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .control { grid-column: span 2; }
-    .control.wide { grid-column: span 3; }
   }
   @media (max-width: 53.99rem) {
     .controls, .features { grid-template-columns: minmax(0, 1fr); }
@@ -122,7 +125,7 @@
   <section aria-labelledby="cuts-heading">
     <div class="section-head">
       <h2 id="cuts-heading">Text and heading styles</h2>
-      <p class="aside">Use Spears Sans for small text and Spears Sans Heading for titles. Compare the corners of the H. The lowercase l keeps its curl in both.</p>
+      <p class="aside">Compare the corners of the H. Both samples weigh 500, but the heading has sharper corners. On my portfolio I use a lighter weight of 390.</p>
     </div>
     <div class="cuts">
       <figure><span>Hello.</span><figcaption class="label">Text · Medium</figcaption></figure>
@@ -133,27 +136,22 @@
   <section aria-labelledby="try-heading">
     <div class="section-head">
       <h2 id="try-heading">Try it</h2>
-      <p class="aside">Edit the sample or choose a phrase. Here, upright Medium switches to Spears Sans Heading at 28px. Italics use Spears Sans.</p>
+      <p class="aside">Type a few words or choose a sample. As you increase the size, the letters get closer together and the corners get sharper. Try adding emphasis without changing the line breaks.</p>
     </div>
     <div class="tester">
-      <textarea id="stage" class="stage" rows="3" aria-label="Type tester" spellcheck="false">I l 1   O 0</textarea>
+      <textarea id="stage" class="stage" rows="3" aria-label="Type tester" spellcheck="false">Il1-O0-204</textarea>
       <div class="controls">
-        <div class="control wide">
+        <div class="control">
           <div class="control-head"><label for="sizeRange">Size</label><output id="sizeVal" for="sizeRange">48px</output></div>
-          <input id="sizeRange" type="range" min="0" max="10" step="1" value="8" aria-valuetext="48 pixels" />
-        </div>
-        <div class="control wide">
-          <div class="control-head"><label for="trackRange">Letter spacing</label><output id="trackVal" for="trackRange">-0.025em</output></div>
-          <input id="trackRange" type="range" min="-4" max="8" step="any" value="-2.5" />
+          <input id="sizeRange" type="range" min="0" max="10" step="1" value="8">
         </div>
         <div class="control">
-          <span class="control-head" id="weightLabel">Weight</span>
-          <div class="seg" role="group" aria-labelledby="weightLabel">
-            <button type="button" data-w="400" aria-pressed="false">400</button>
-            <button type="button" data-w="500" aria-pressed="true">500</button>
-            <button type="button" data-w="600" aria-pressed="false">600</button>
-            <button type="button" data-w="700" aria-pressed="false">700</button>
-          </div>
+          <div class="control-head"><label for="weightRange">Weight</label><output id="weightVal" for="weightRange">500</output></div>
+          <input id="weightRange" type="range" min="390" max="700" step="10" value="500">
+        </div>
+        <div class="control">
+          <div class="control-head"><label for="trackRange">Extra spacing</label><output id="trackVal" for="trackRange">0em</output></div>
+          <input id="trackRange" type="range" min="-2" max="8" step=".25" value="0">
         </div>
         <div class="control">
           <span class="control-head" id="styleLabel">Style</span>
@@ -169,8 +167,19 @@
             <button type="button" data-num="proportional-nums" aria-pressed="false">Proportional</button>
           </div>
         </div>
+        <div class="control">
+          <div class="control-head"><label for="gradeRange">Emphasis</label><output id="gradeVal" for="gradeRange">0</output></div>
+          <input id="gradeRange" type="range" min="0" max="22" value="0" aria-describedby="type-hint">
+        </div>
       </div>
+      <div class="seg" role="group" aria-label="Letter details">
+        <button type="button" id="slash" aria-pressed="true" aria-describedby="type-hint">Slashed zero</button>
+        <button type="button" id="optical" aria-pressed="true" aria-describedby="type-hint">Adapt to size</button>
+      </div>
+      <p id="type-hint" class="label" role="status"></p>
       <div class="presets" role="group" aria-label="Sample text">
+        <button class="chip" type="button" data-text="Il1-O0-204" data-size="1">Order ID at 14px</button>
+        <button class="chip" type="button" data-text="Łódź · Œuvre · ₹50">Names and prices</button>
         <button class="chip" type="button" data-text="I l 1   O 0   Q J q">Look-alikes</button>
         <button class="chip" type="button" data-text="The last ferry leaves at 6:45 pm.">Ferry time</button>
         <button class="chip" type="button" data-text="$1,609,010.69  +$10,096.21  (+0.63%)  Order #1069-IL0">Prices and IDs</button>
@@ -189,7 +198,7 @@
       <li class="feature">
         <div class="glyph" aria-hidden="true">I l 1 &nbsp; O 0</div>
         <h3>Similar characters</h3>
-        <p>The capital I has bars. The lowercase l curls at the bottom. The 1 has a foot, and the zero is narrower than the O.</p>
+        <p>The capital I has bars. The lowercase l curls at the bottom. The 1 bends left at the top. Turn on the slashed zero for codes and keep the oval for prices.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">IÍÎÏ</div>
@@ -257,7 +266,8 @@
     <div class="charset">
       <span>ABCDEFGHIJKLMNOPQRSTUVWXYZ</span>
       <span>abcdefghijklmnopqrstuvwxyz</span>
-      <span>0123456789 $ € £ % + − × ÷ = ≠ ≤ ≥ ≈</span>
+      <span>ĄĆĘŁŃŚŹŻ ąćęłńśźż Œœ Ÿ</span>
+      <span>0123456789 $ € £ ₹ % + − × ÷ = ≠ ≤ ≥ ≈</span>
       <span>.,:;!? '" () [] {} / \ | @ # &amp; * ~ ^ _</span>
       <span>← → ↑ ↓ ⌘ ⇧ ⌥ ⌃ ⏎ ⌫ &#x2713; &#x2715;</span>
     </div>
@@ -278,6 +288,7 @@
       <p class="aside">Start with Spears Sans Regular for paragraphs and Spears Sans Heading Medium for headlines. The web stylesheets include both.</p>
     </div>
     <div class="links">
+      <a class="go" href="./fonts/SpearsSans-Adaptive.woff2" download>Adaptive web font (.woff2)</a>
       <a class="go" href="./fonts/SpearsSansHeading-Medium.woff2" download>Heading Medium (.woff2)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/desktop">Desktop fonts (.ttf)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/web">Web fonts (.woff2)</a>
@@ -301,43 +312,57 @@
 
   function updateType() {
     const [size, height] = scale[$('sizeRange').value];
-    const weight = selected('w');
-    const style = selected('style');
-    const heading = size >= 28 && weight === '500' && style === 'normal';
-    stage.style.fontFamily = heading ? 'var(--font-headline)' : 'var(--font-sans)';
-    stage.style.fontSize = size + 'px';
-    stage.style.lineHeight = height + 'px';
-    stage.style.fontWeight = weight;
-    stage.style.fontStyle = style;
-    stage.style.fontVariantNumeric = selected('num');
+    const italic = selected('style') === 'italic';
+    const weight = $('weightRange');
+    weight.min = italic ? 400 : 390;
+    const bold = weight.value === '700';
+    const grade = $('gradeRange');
+    grade.disabled = italic || bold;
+    $('slash').disabled = $('optical').disabled = italic;
+    const slash = !italic && $('slash').getAttribute('aria-pressed') === 'true';
+    const optical = !italic && $('optical').getAttribute('aria-pressed') === 'true';
+    const amount = grade.disabled ? 0 : Number(grade.value);
+    const tracking = Number($('trackRange').value) / 100 + 'em';
+    Object.assign(stage.style, {
+      fontFamily: 'var(--font-sans)', fontStyle: selected('style'), fontWeight: weight.value,
+      fontSize: size + 'px', lineHeight: height + 'px', letterSpacing: tracking,
+      fontOpticalSizing: optical ? 'auto' : 'none',
+      fontVariationSettings: '"GRAD" ' + amount,
+      fontVariantNumeric: selected('num') + (slash ? ' slashed-zero' : '')
+    });
     $('sizeVal').textContent = size + 'px';
     $('sizeRange').setAttribute('aria-valuetext', size + ' pixels');
+    $('weightVal').textContent = weight.value;
+    $('gradeVal').textContent = grade.disabled ? 'Off' : amount;
+    $('trackVal').textContent = tracking;
+    $('trackRange').setAttribute('aria-valuetext', tracking);
+    const hint = italic ? 'Italics start at 400. Switch to upright for slashed zeros, adaptive spacing, and emphasis.'
+      : bold ? 'Bold is the heaviest weight. Reduce the weight to try emphasis.'
+      : 'Emphasis thickens the strokes in place. Its effect fades above 600.';
+    if ($('type-hint').textContent !== hint) $('type-hint').textContent = hint;
   }
-  function updateSpacing() {
-    const em = Number((Number($('trackRange').value) / 100).toFixed(6)) + 'em';
-    stage.style.letterSpacing = em;
-    $('trackVal').textContent = em;
-    $('trackRange').setAttribute('aria-valuetext', em);
-  }
-  function resize() {
-    updateType();
-    const [size] = scale[$('sizeRange').value];
-    const role = size >= 48 ? 'display' : size >= 28 ? 'title' : size >= 21 ? 'heading' : null;
-    const spacing = role ? getComputedStyle(stage).getPropertyValue('--track-' + role) : '0';
-    $('trackRange').value = parseFloat(spacing) * 100;
-    updateSpacing();
-  }
-  $('sizeRange').addEventListener('input', resize);
-  $('trackRange').addEventListener('input', updateSpacing);
-  for (const attr of ['w', 'style', 'num']) {
-    const group = document.querySelectorAll(`[data-${attr}]`);
+  for (const input of document.querySelectorAll('.tester input')) input.oninput = updateType;
+  for (const attr of ['style', 'num']) {
+    const group = document.querySelectorAll('[data-' + attr + ']');
     group.forEach(btn => btn.addEventListener('click', () => {
       group.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       updateType();
     }));
   }
-  resize();
-  document.querySelectorAll('[data-text]').forEach((btn) => btn.addEventListener('click', () => { stage.value = btn.dataset.text; }));
+  for (const option of [$('slash'), $('optical')]) {
+    option.onclick = () => {
+      option.setAttribute('aria-pressed', option.getAttribute('aria-pressed') !== 'true');
+      updateType();
+    };
+  }
+  for (const btn of document.querySelectorAll('[data-text]')) {
+    btn.onclick = () => {
+      stage.value = btn.dataset.text;
+      if (btn.dataset.size) $('sizeRange').value = btn.dataset.size;
+      updateType();
+    };
+  }
+  updateType();
 
   // Follow the system until someone switches themes.
   const root = document.documentElement, themeBtn = $('themeBtn');

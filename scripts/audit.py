@@ -500,6 +500,38 @@ def check_copies(inventory: Path) -> list[str]:
     return errors
 
 
+def check_adaptive(path: Path) -> list[str]:
+    """Emphasis must survive the web conversion without moving text or changing zero widths."""
+    from fontTools.varLib.instancer import instantiateVariableFont
+
+    errors = check_font(path, 400, False)
+    if errors:
+        return errors
+    face = TTFont(path)
+    axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in face["fvar"].axes}
+    expected = {"GRAD": (0, 0, 22)}
+    if path.stem == "SpearsSans-Adaptive":
+        expected.update(wght=(390, 400, 700), opsz=(12, 16, 72))
+    if axes != expected:
+        return [f"{path.name}: unexpected adaptive axes {axes}"]
+    if any(ord(c) not in face.getBestCmap() for c in "ŁódźŒœ₹"):
+        errors.append(f"{path.name}: missing letters or currency sign")
+    plain = face.getBestCmap()[48]
+    alternates = build.substitutions(face, "zero")
+    for g in (plain, build.substitutions(face, "tnum")[plain]):
+        alt = alternates.get(g)
+        if not alt or g == alt or face["hmtx"][alt][0] != face["hmtx"][g][0]:
+            errors.append(f"{path.name}: slashed zero missing or changes width")
+    base = {key: data[1] for key, data in axes.items()}
+    light = instantiateVariableFont(face, base)
+    dark = instantiateVariableFont(face, {**base, "GRAD": 22})
+    if any(light["hmtx"][g][0] != dark["hmtx"][g][0] for g in face.getGlyphOrder()):
+        errors.append(f"{path.name}: grade moved a glyph")
+    if build.measure_H_stem(light, 150) >= build.measure_H_stem(dark, 150):
+        errors.append(f"{path.name}: grade has no visible effect at 400")
+    return errors
+
+
 def main() -> None:
     all_errs: list[str] = []
     for stem, weight, italic in EXPECTED_STATIC:
@@ -509,6 +541,12 @@ def main() -> None:
         all_errs.extend(check_font(DESKTOP / f"{stem}.ttf", 400, italic, is_vf=True))
         all_errs.extend(check_font(WEB / f"{stem}.woff2", 400, italic, is_vf=True))
 
+    adaptive = [DESKTOP / "SpearsSans-Adaptive.ttf", WEB / "SpearsSans-Adaptive.woff2",
+                WEB / "SpearsSans-Text.woff2"]
+    for path in adaptive:
+        all_errs.extend(check_adaptive(path))
+    if (ROOT / "docs/fonts" / adaptive[1].name).read_bytes() != adaptive[1].read_bytes():
+        all_errs.append("Update the adaptive font in the specimen.")
     all_errs.extend(check_display_font(DESKTOP / "SpearsDisplay-Regular.ttf"))
     all_errs.extend(check_display_font(WEB / "SpearsDisplay-Regular.woff2"))
 
@@ -536,7 +574,7 @@ def main() -> None:
         for e in all_errs:
             print("  -", e)
         sys.exit(1)
-    total = len(EXPECTED_STATIC) * 2 + len(EXPECTED_VF) * 2 + 2
+    total = len(EXPECTED_STATIC) * 2 + len(EXPECTED_VF) * 2 + 2 + len(adaptive)
     print(f"AUDIT PASSED: {total} font files verified (0 errors).")
 
 

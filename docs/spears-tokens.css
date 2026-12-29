@@ -152,6 +152,32 @@
   color-scheme: dark;
 }
 
+/* The portfolio keeps the same focus, press, and contrast rules in both themes. */
+:root[data-palette="mono"] {
+  --surface: light-dark(#FAFAFA, #121212);
+  --surface-raised: light-dark(#FFFFFF, #202020);
+  --surface-sunken: light-dark(#EFEFEF, #080808);
+  --border: light-dark(#D6D6D6, #393939);
+  --border-strong: light-dark(#696969, #888888);
+  --ink: light-dark(#101010, #F6F6F6);
+  --ink-muted: light-dark(#505050, #BDBDBD);
+  --ink-inverse: light-dark(#FFFFFF, #101010);
+  --accent: light-dark(#181818, #F5F5F5);
+  --on-accent: var(--ink-inverse);
+  --accent-tint: var(--surface-sunken);
+  --accent-inverse: light-dark(#E7E7E7, #252525);
+  --link: var(--ink);
+  --focus: var(--ink);
+  --success: var(--ink);
+  --warning: var(--ink);
+  --danger: var(--ink);
+  --success-tint: var(--surface-sunken);
+  --warning-tint: var(--surface-sunken);
+  --danger-tint: var(--surface-sunken);
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
 @media (max-width: 40rem) {
   :root {
     --type-title: 500 1.75rem/calc(36/28) var(--font-headline);
@@ -299,6 +325,10 @@
   .spears .s-row > :where(div, span, p) { min-inline-size: 0; }
   .spears .s-label { font: var(--type-label); color: var(--ink-muted); }
   .spears .s-number { font-variant-numeric: tabular-nums; }
+  .spears .s-id { font-variant-numeric: tabular-nums slashed-zero; }
+  .spears .s-emphasis { font-variation-settings: "GRAD" 22; }
+  .spears .s-reading > p { font: var(--type-lead); max-inline-size: 65ch; }
+  .spears .s-reading > p + p { margin-block-start: 1em; }
 
   /* Keep the words that belong to one field closer than the next question. */
   .spears .s-form { max-inline-size: 34rem; gap: var(--space-5); }

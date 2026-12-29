@@ -20,11 +20,34 @@
 
 Use Spears Sans for paragraphs, buttons, prices, and order IDs. For large headlines, use [Spears Sans Heading Medium](fonts/desktop/SpearsSansHeading-Medium.ttf). It keeps the same letter widths as Medium and sharpens the corners.
 
-- **Spears Sans** combines [Geist Sans](https://vercel.com/font) with select characters from [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont). Compare `Il1` and `O0`. The capital `I` has bars, the lowercase `l` has a curved tail, and the `1` has a foot. The zero is narrower than the `O`.
+- **Spears Sans** combines [Geist Sans](https://vercel.com/font) with select characters from [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont). Compare `Il1` and `O0`. The capital `I` has bars, the lowercase `l` has a curved tail, and the `1` bends left at the top. The zero is narrower than the `O`.
 - **Spears Sans Heading** keeps the curl on the lowercase `l` and the round dots. The corner radius drops from 24% of the stroke width to 6%. Compare the H in both versions of “Hello” in the [local demo](docs/index.html).
 - **Spears Display** is for poster titles and covers. It shows `Café` as `CAFÉ` and `Straße` as `STRASSE`. The font draws capitals without changing the text you type.
 
-Sans comes in Regular, Medium, SemiBold, and Bold, each with an italic. The two variable fonts cover weights 400 to 700. Turn on tabular numbers to give every digit the same width within a weight and style.
+Sans comes in Regular, Medium, SemiBold, and Bold, each with an italic. The two weight-only variable fonts cover weights 400 to 700. Turn on tabular numbers to give every digit the same width within a weight and style.
+
+## Try adaptive type
+
+Open the [specimen](docs/index.html). Choose **Order ID at 14px**. Switch the slash on and off, increase the size, then turn off **Adapt to size** to compare the spacing. With **Prices and IDs**, move **Emphasis** and watch where the lines end.
+
+The [adaptive upright](fonts/desktop/SpearsSans-Adaptive.ttf) has three controls. Use the [web stylesheet](css/spears-sans-adaptive.css) in place of the older variable stylesheet. Existing fixed weights, italics, and the weight-only fonts still work.
+
+| Control | Range | What changes |
+| --- | --- | --- |
+| Weight | 390–700 | 390 gives the portfolio its lighter headings. Regular starts at 400. |
+| Optical size | 12–72 | Small text gets more space. Large text has tighter spacing and sharper corners. The 390 headings keep their own corners. |
+| Grade | 0–22 | Strokes get heavier without widening the text. The effect fades above weight 600 and ends at 700. |
+
+The adaptive upright and [compact web font](fonts/web/SpearsSans-Text.woff2) include 252 characters, including Ł, ź, Œ, and ₹. The smaller file fixes weight at 400 and optical size at 16. Use it by itself for tables. Italics use the original weight range and character set.
+
+```css
+body { font-family: 'Spears Sans', sans-serif; font-optical-sizing: auto; }
+.order { font-variant-numeric: tabular-nums slashed-zero; }
+.price { font-variant-numeric: tabular-nums; }
+.selected { font-variation-settings: 'GRAD' 22; text-decoration: underline; }
+```
+
+Build the new files with `python3 scripts/adaptive.py`. Run `python3 scripts/audit.py` to check the fonts, including grade, the alternate zeros, and the specimen copy.
 
 ## How to get started
 
@@ -157,10 +180,11 @@ The build scripts for [Sans](scripts/build.py) and [Display](scripts/build_displ
 python3 -m pip install fonttools brotli shapely
 python3 scripts/build.py
 python3 scripts/build_display.py
+python3 scripts/adaptive.py
 python3 scripts/audit.py
 ```
 
-The audit checks all 24 desktop and web files. It also compares the widths, corner shapes, and names of the two Medium styles. To repeat the [spacing checks](#spacing-checks) on the fixed desktop styles, install HarfBuzz with its `hb-shape` command and run `python3 scripts/audit.py --spacing`.
+The audit checks all 27 desktop and web files. It also compares the widths, corner shapes, and names of the two Medium styles. To repeat the [spacing checks](#spacing-checks) on the fixed desktop styles, install HarfBuzz with its `hb-shape` command and run `python3 scripts/audit.py --spacing`.
 
 ### Check copies in other projects
 

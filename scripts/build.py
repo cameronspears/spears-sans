@@ -15,7 +15,7 @@ Blends:
 - True de Casteljau quadratic-Bezier corner rounding (topology-locked for variable fonts)
 - Optical overshoot alignment, Walter Tracy H/O sidebearings, and collision-free GPOS kerning
 - Case-sensitive punctuation (`case`) + automatic contextual lifting (`calt`) for 12:30 & 400-700
-- Stem-matched UI & macOS keycap symbols (✓, ✕, ⌘, ⇧, ⌥, ⌃, ⏎, ⌫)
+- Stem-matched UI & macOS keycap symbols (check mark, multiplication X, ⌘, ⇧, ⌥, ⌃, ⏎, ⌫)
 
 Output is licensed under the SIL Open Font License 1.1.
 """
@@ -523,21 +523,21 @@ def _cmd_glyph_contours(cx: float, cy: float, a: float, loop_r: float, stroke: f
 
 
 def add_ui_symbols(font: TTFont, stem: float) -> int:
-    """Add stem-matched UI & macOS shortcut symbols (✓, ✕, ⌘, ⌥, ⌃, ⏎, ⌫) built to ISO 9995-7 geometry."""
+    """Add stem-matched UI & macOS shortcut symbols (check mark, multiplication X, ⌘, ⌥, ⌃, ⏎, ⌫) built to ISO 9995-7 geometry."""
     hw = max(25.0, min(stem * 0.42, 54.0))  # half stroke width, optically matched to cap stems
     cap = float(font["OS/2"].sCapHeight or 710)
     mid_y = cap * 0.5  # 355u
 
     symbols: dict[int, tuple[str, int, list[list[tuple[int, int]]]]] = {}
 
-    # U+2713 CHECK MARK (✓) — balanced Swiss checkmark centered on cap mid
+    # U+2713 CHECK MARK — balanced Swiss checkmark centered on cap mid
     symbols[0x2713] = (
         "uni2713",
         780,
         [_stroke_polyline([(115, 345), (305, 130), (665, 610)], hw)],
     )
 
-    # U+2715 MULTIPLICATION X (✕) — crisp symmetrical cross centered on cap mid
+    # U+2715 MULTIPLICATION X — crisp symmetrical cross centered on cap mid
     symbols[0x2715] = (
         "uni2715",
         720,
@@ -1633,14 +1633,14 @@ def set_font_names(
         font["hhea"].caretSlopeRun = 0
 
 
-def subset_font(font: TTFont) -> None:
+def subset_font(font: TTFont, extra: str = "") -> None:
     opts = Options()
     opts.layout_features = ["kern", "tnum", "pnum", "liga", "frac", "case", "calt", "rclt", "mark", "mkmk"]
     opts.name_IDs = ["*"]
     opts.name_languages = ["*"]
     opts.hinting = True
     subsetter = Subsetter(options=opts)
-    unicodes = []
+    unicodes = list(map(ord, extra))
     for part in SUBSET_UNICODES.split(","):
         part = part.strip().replace("U+", "")
         if "-" in part:
@@ -1663,7 +1663,7 @@ def build_weight(
     style: str,
     italic: bool = False,
     corner_mask: dict[str, list[list[bool]]] | None = None,
-    *, heading: bool = False,
+    *, heading: bool = False, adaptive: bool = False,
 ) -> tuple[TTFont, dict[str, list[list[bool]]]]:
     geist = instantiateVariableFont(geist_vf, {"wght": weight}, inplace=False)
     atk_ref = instantiateVariableFont(atk_vf, {"wght": 400}, inplace=False)
@@ -1748,13 +1748,14 @@ def build_weight(
 
     # Keep the same letter skeletons, dots and widths in both optical sizes.
     family = "Spears Sans Heading" if heading else "Spears Sans"
-    corner_r = round(geist_stem * (0.06 if heading else 0.24), 1)
+    radius = 0.17 if adaptive and weight == 390 else (0.06 if heading else 0.24)
+    corner_r = round(geist_stem * radius, 1)
     corners, mask = round_exterior_corners(geist, corner_r, corner_mask=corner_mask)
     if italic:
         shear_glyphs(geist, ITALIC_TAN, pivot)
 
     set_font_names(geist, style, weight, italic=italic, family=family)
-    subset_font(geist)
+    subset_font(geist, "ĄĆĘŁŃŚŹŻąćęłńśźżŒœŸ₹" if adaptive else "")
     sync_bearings(geist)
 
     # Solve on final outlines, including every accented version of a swapped letter.
@@ -1767,6 +1768,10 @@ def build_weight(
         for left in groups[a] for right in groups[b]
     }
     removed_kerns, added_kerns = refine_gpos_kerning(geist, swapped_gnames, optical_kerns)
+
+    if adaptive:
+        # These outlines feed the variable font only. Keep the fixed cuts unchanged.
+        return geist, mask
 
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     DESKTOP_DIR.mkdir(parents=True, exist_ok=True)

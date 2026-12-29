@@ -1,0 +1,29 @@
+/* Use in place of spears-sans-variable.css. Browsers request only the faces in use. */
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-Adaptive.woff2') format('woff2');
+  font-weight: 390 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Spears Sans';
+  src: url('../fonts/web/SpearsSans-Italic[wght].woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Spears Sans Heading';
+  src: url('../fonts/web/SpearsSansHeading-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Spears Sans Text';
+  src: url('../fonts/web/SpearsSans-Text.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
