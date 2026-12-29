@@ -13,3 +13,11 @@
   font-style: italic;
   font-display: fallback;
 }
+
+@font-face {
+  font-family: 'Spears Sans Heading';
+  src: url('../fonts/web/SpearsSansHeading-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}

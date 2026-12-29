@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Spears Sans – a UI typeface for prices, IDs, and small text</title>
-<meta name="description" content="Spears Sans is an open-source UI typeface for dashboards, price tables, and dense web apps. Geist's clean Swiss shapes with Atkinson Hyperlegible's hard-to-confuse letters." />
+<title>Spears Sans for headlines and small text</title>
+<meta name="description" content="Try Spears Sans in headlines, prices, and order IDs. Compare the two Medium styles, test a sentence, and download the fonts." />
 <link rel="icon" href="data:," />
 <link rel="stylesheet" href="./spears-tokens.css" />
 <style>
@@ -16,159 +16,142 @@
   @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-MediumItalic.woff2?v=2.7) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
   @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-SemiBoldItalic.woff2?v=2.7) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
   @font-face { font-family: "Spears Sans"; src: url(./fonts/SpearsSans-BoldItalic.woff2?v=2.7) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Spears Sans Heading"; src: url(./fonts/SpearsSansHeading-Medium.woff2) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
   @font-face { font-family: "Spears Display"; src: url(./fonts/SpearsDisplay-Regular.woff2?v=1.100) format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 
-  /* Color, space, radius, depth and motion all come from spears-tokens.css (Spears System). Layout only here. */
-  :root { --gutter:var(--space-4); --rhythm:var(--space-8); --control:48px; }
-  @media (min-width: 720px) { :root { --gutter:var(--space-6); --rhythm:var(--space-9); --control:40px; } }
-
-  /* base: body 16/24, gap does all the spacing */
-  *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { display: grid; gap: var(--rhythm); margin: 0; padding-bottom: var(--space-8); background: var(--surface); color: var(--ink); font: 400 16px/24px var(--font-sans); -webkit-font-smoothing: antialiased; }
-  h1, h2, h3, p, dl, dd, ul, figure { margin: 0; padding: 0; }
-  ul { list-style: none; }
-  h1, h2, h3 { text-wrap: balance; font-weight: 400; }
-  p { text-wrap: pretty; }
-  a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--border-strong); transition: text-decoration-color var(--dur-micro) var(--ease-out); }
-  a:hover { text-decoration-color: currentColor; }
-  button, input, textarea { margin: 0; font: inherit; color: inherit; }
-
-  main { display: grid; gap: var(--rhythm); }
-  .wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: var(--gutter); }
-  section { display: grid; gap: var(--space-6); }
-  .section-head { display: grid; gap: var(--space-2); }
-  .label { color: var(--ink-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-  .aside { max-width: 45ch; color: var(--ink); font-size: 18px; line-height: 28px; }
-  h2 { font-size: 36px; line-height: 44px; letter-spacing: -0.015em; }
-  h3 { font-size: 21px; line-height: 28px; font-weight: 600; }
-
-  /* controls: one height per screen size, from the 32/40/48 set */
-  .btn, .primary, .seg button, .chip { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); corner-shape: squircle; background: var(--surface-raised); color: var(--ink); font-size: 16px; line-height: 24px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-press); transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
-  .btn:hover, .seg button:hover, .chip:hover { background: var(--surface-sunken); }
-  .btn:active, .primary:active, .seg button:active, .chip:active { transform: translateY(1px) scale(0.985); box-shadow: none; }
-  .primary { min-height: 48px; padding-inline: var(--space-5); border-color: var(--accent); background: var(--accent); color: var(--on-accent); text-decoration: none; box-shadow: var(--shadow-press-accent); }
-  .primary:hover { background: var(--accent); }
-  .go { display: inline-flex; align-items: center; min-height: var(--control); }
-
-  /* top bar and hero */
-  .tide { display: grid; gap: var(--space-8); padding-top: var(--space-5); }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
-  .brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; }
-  .brand-name { font-weight: 600; }
-  .hero { display: grid; gap: var(--space-5); }
-  h1 { max-width: 14ch; font-size: 36px; line-height: 44px; letter-spacing: -0.015em; }
-  .lede { max-width: 45ch; font-size: 18px; line-height: 28px; }
-  .contact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding-top: var(--space-3); }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-5); padding-top: var(--space-5); }
-  .stats div { display: grid; gap: var(--space-1); }
-  .stats dt { font-size: 24px; line-height: 32px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-  @media (min-width: 720px) { h1 { font-size: 72px; line-height: 76px; letter-spacing: -0.03em; } }
-
-  /* the tester */
-  .card { display: grid; gap: var(--space-5); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); corner-shape: squircle; background: var(--surface-raised); box-shadow: var(--shadow-1); }
-  .controls { display: grid; align-items: end; gap: var(--space-4) var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--border); }
-  .control { display: grid; gap: var(--space-2); }
-  @media (min-width: 860px) { .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); } .control { grid-column: span 2; } .control.wide { grid-column: span 3; } }
-  .control-head { display: flex; justify-content: space-between; gap: var(--space-2); }
-  .control-head output { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-  input[type="range"] { width: 100%; height: 24px; background: transparent; accent-color: var(--accent); cursor: pointer; }
-  .seg { display: flex; gap: var(--space-1); }
-  .seg button { flex: 1; min-width: 0; padding: 0 var(--space-3); border-color: var(--border); color: var(--ink-muted); font-weight: 400; }
-  .seg button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--ink-inverse); font-weight: 600; }
-  .presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .stage { width: 100%; min-height: 160px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; resize: vertical; }
-
-  /* what makes it different */
-  .features { display: grid; gap: var(--space-4); }
-  @media (min-width: 860px) { .features { grid-template-columns: 1fr 1fr; } }
-  .feature { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); corner-shape: squircle; background: var(--surface-raised); box-shadow: var(--shadow-1); }
-  .glyph { display: grid; place-items: center; min-height: 128px; padding: var(--space-4); border-radius: var(--radius-sm); corner-shape: squircle; background: var(--surface-sunken); font-size: 48px; line-height: 52px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .feature p { max-width: 60ch; }
-
-  /* weights */
-  .waterfall { gap: 0; padding-block: var(--space-2); }
-  .w-item { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-block: var(--space-4); border-bottom: 1px solid var(--border); }
-  .w-item:last-child { border-bottom: 0; }
-  .w-sample { font-size: 24px; line-height: 32px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-  @media (min-width: 720px) { .w-sample { font-size: 36px; line-height: 44px; letter-spacing: -0.015em; } }
-
-  /* numbers */
-  .table-wrap { overflow-x: auto; padding-block: var(--space-2); }
-  table { width: 100%; min-width: 560px; border-collapse: collapse; }
-  th, td { padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--border); text-align: left; }
-  tr:last-child td { border-bottom: 0; }
-  th { color: var(--ink-muted); font-size: 14px; line-height: 20px; font-weight: 600; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  td strong { font-weight: 600; }
-  .pos { color: var(--success); font-weight: 600; }
-
-  /* character set */
-  .charset { gap: var(--space-2); font-size: 24px; line-height: 32px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
-
-  /* spears display pairing */
-  .display-pair { display: grid; gap: var(--space-5); padding: var(--space-6); }
-  .display-headline { font-family: "Spears Display", var(--font-sans); font-size: clamp(32px, 5.2vw, 56px); line-height: 0.96; letter-spacing: -0.015em; text-wrap: balance; }
-  .display-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
-  @media (max-width: 360px) {
-    .card, .feature { padding-inline: var(--space-4); }
+  :root[data-theme="light"] body { background: var(--surface-raised); }
+  .topbar, .nav, .presets, .links, .seg, .w-item, .control-head {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-5);
   }
-
-  /* get it */
-  .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
-  footer { display: grid; gap: var(--space-2); padding-top: var(--space-5); border-top: 1px solid var(--border); color: var(--ink-muted); }
-  footer p { max-width: 45ch; }
+  .topbar { min-height: 5.5rem; justify-content: space-between; padding-block: var(--space-3); }
+  .brand { font: 600 1.25rem/1.2 var(--font-sans); letter-spacing: var(--track-title); }
+  .nav, .nav button, .seg button, .chip, .label, .control-head { font: var(--type-label); }
+  .go { display: inline-flex; align-items: center; min-height: var(--control-height); }
+  #themeBtn { display: grid; place-items: center; border-radius: 50%; }
+  #themeBtn:hover { background: var(--surface-sunken); }
+  #themeBtn[aria-checked=true] svg { transform: rotate(180deg); }
+  section:not(.s-hero), footer { display: grid; gap: var(--space-6); border-top: 1px solid var(--border); padding-block: var(--space-8); }
+  .section-head, .feature, .control, .charset { display: grid; gap: var(--space-2); min-width: 0; }
+  .section-head h2, #charset-heading { font: var(--type-title); letter-spacing: var(--track-title); }
+  .label, .aside, .feature p, footer p { color: var(--ink-muted); }
+  .aside { max-width: 56ch; font: var(--type-lead); }
+  .cuts, .features, .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+  .cuts { container-type: inline-size; }
+  .cuts span { display: block; font: 500 14cqi/1.2 var(--font-sans); letter-spacing: var(--track-display); margin-inline-start: -.055em; }
+  .cuts figure + figure span { font-family: var(--font-headline); }
+  .cuts figcaption { margin-top: var(--space-4); }
+  .tester { display: grid; gap: var(--space-5); min-width: 0; }
+  .stage { field-sizing: content; resize: vertical; min-width: 0; width: 100%; min-height: 2.6lh; max-height: 60vh; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); font: var(--type-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; font-synthesis: none; }
+  .control-head, .w-item { justify-content: space-between; }
+  .control-head output { font-variant-numeric: tabular-nums; }
+  input[type="range"] { margin: 0; width: 100%; min-width: 0; cursor: pointer; }
+  .seg { gap: var(--space-1); }
+  .seg button { flex: 1; padding: 0 var(--space-2); color: var(--ink-muted); }
+  .seg button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px currentColor; }
+  .presets { gap: 0 var(--space-5); }
+  .chip { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: .22em; }
+  .chip:hover { text-decoration-color: currentColor; }
+  .features { list-style: none; margin: 0; padding: 0; gap: var(--space-7); }
+  .feature { align-content: start; }
+  .glyph { font: 500 2.5rem/1.25 var(--font-sans); margin-bottom: var(--space-2); }
+  .w-item { padding-block: var(--space-4); }
+  .w-item + .w-item { border-top: 1px solid var(--border); }
+  .w-sample { font: 400 clamp(1.25rem, 3vw, 2rem)/1.3 var(--font-sans); letter-spacing: var(--track-title); font-variant-numeric: tabular-nums; }
+  .table-wrap { container-type: inline-size; }
+  .table-wrap table { font: var(--type-body); }
+  .table-wrap .num { text-align: end; font-variant-numeric: tabular-nums; }
+  .table-wrap th { font-weight: 500; }
+  .table-wrap td, .table-wrap th { padding-block: var(--space-3); }
+  .pos { color: var(--success); }
+  @container (width < 40rem) {
+    .table-wrap :is(table, tbody, tr) { display: block; }
+    .table-wrap thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .table-wrap th[scope="row"] { display: block; font-weight: 600; }
+    .table-wrap td { display: flex; justify-content: space-between; gap: var(--space-2); padding: 0 0 var(--space-2); flex-wrap: wrap; }
+    .table-wrap td::before { content: attr(data-label); color: var(--ink-muted); }
+  }
+  .charset { font: 400 1.5rem/1.5 var(--font-sans); letter-spacing: .06em; overflow-wrap: anywhere; }
+  .display-headline { font: 400 clamp(2rem, 5vw, 3.5rem)/1.2 "Spears Display", var(--font-sans); letter-spacing: -.015em; }
+  footer { gap: var(--space-3); }
+  @media (min-width: 54rem) {
+    .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .control { grid-column: span 2; }
+    .control.wide { grid-column: span 3; }
+  }
+  @media (max-width: 53.99rem) {
+    .controls, .features { grid-template-columns: minmax(0, 1fr); }
+    .controls { gap: var(--space-4); }
+  }
+  @media (max-width: 40rem) {
+    .topbar { min-height: 4.5rem; gap: var(--space-1); }
+    .nav { gap: var(--space-2); }
+    .nav .s-button { padding-inline: var(--space-3); font: var(--type-label); }
+    .nav .go { display: none; }
+    .cuts { gap: var(--space-4); }
+    section:not(.s-hero), footer { gap: var(--space-5); padding-block: var(--space-7); }
+    .aside { font: var(--type-body); }
+    .stage { padding: var(--space-2); }
+  }
 </style>
 </head>
-<body>
-<div class="tide">
-  <header class="wrap topbar">
-    <div class="brand">
-      <span class="brand-name">Spears Sans</span>
-      <span class="label">v2.0 · Free under SIL OFL 1.1</span>
-    </div>
-    <button class="btn" id="themeBtn" type="button">Dark mode</button>
-  </header>
+<body class="spears">
+<header class="s-page topbar">
+  <span class="brand">Spears Sans</span>
+  <nav class="nav" aria-label="Fonts">
+    <a class="go" href="https://github.com/cameronspears/spears-sans">GitHub</a>
+    <button id="themeBtn" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 2.75a9.25 9.25 0 0 1 0 18.5Z" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <a class="s-button" href="#get-heading">Get fonts</a>
+  </nav>
+</header>
 
-  <section class="wrap hero" aria-labelledby="hero-heading">
-    <span class="label">Open-source UI typeface</span>
-    <h1 id="hero-heading">A UI typeface for prices, IDs, and small text.</h1>
-    <p class="lede">Read the order ID Il1O0. The capital I has bars, the lowercase l has a curved tail, and the 1 has a foot. The zero is narrower than the O.</p>
-    <div class="contact">
-      <a class="primary" href="https://github.com/cameronspears/spears-sans/tree/main/fonts">Download the font</a>
-      <a class="go" href="https://github.com/cameronspears/spears-sans">View on GitHub</a>
+<main class="s-page">
+  <section class="s-hero" aria-labelledby="hero-heading">
+    <div class="s-route">
+      <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5M9 6V3h6v3M6 17l-3.25-4.5L12 9l9.25 3.5L18 17M12 9v7"/>
+        <path d="M2 20.5q2.5 0 5-2 5 4 10 0 2.5 2 5 2"/>
+      </svg>
+      <strong>Gulf Islands</strong><span>Friday</span>
     </div>
-    <dl class="stats">
-      <div><dt>4 weights</dt><dd class="label">Each with a real italic</dd></div>
-      <div><dt>34.3 KiB</dt><dd class="label">Two weights for the web</dd></div>
-      <div><dt>49.2 KiB</dt><dd class="label">One variable font, 400 to 700</dd></div>
-      <div><dt>0 overlaps</dt><dd class="label">123,008 letter and digit pairs</dd></div>
-    </dl>
+    <h1 id="hero-heading" class="s-headline">The last ferry<br>leaves at 6:45&nbsp;pm.</h1>
+    <p>There’s room for two more bikes.</p>
   </section>
-</div>
 
-<main class="wrap">
+  <section aria-labelledby="cuts-heading">
+    <div class="section-head">
+      <h2 id="cuts-heading">Text and heading styles</h2>
+      <p class="aside">Use Spears Sans for small text and Spears Sans Heading for titles. Compare the corners of the H. The lowercase l keeps its curl in both.</p>
+    </div>
+    <div class="cuts">
+      <figure><span>Hello.</span><figcaption class="label">Text · Medium</figcaption></figure>
+      <figure><span>Hello.</span><figcaption class="label">Heading · Medium</figcaption></figure>
+    </div>
+  </section>
+
   <section aria-labelledby="try-heading">
     <div class="section-head">
       <h2 id="try-heading">Try it</h2>
-      <p class="aside">Type anything, or pick a test. The size slider steps through the Spears type scale.</p>
+      <p class="aside">Edit the sample or choose a phrase. Here, upright Medium switches to Spears Sans Heading at 28px. Italics use Spears Sans.</p>
     </div>
-    <div class="card">
+    <div class="tester">
+      <textarea id="stage" class="stage" rows="3" aria-label="Type tester" spellcheck="false">I l 1   O 0</textarea>
       <div class="controls">
         <div class="control wide">
           <div class="control-head"><label for="sizeRange">Size</label><output id="sizeVal" for="sizeRange">48px</output></div>
-          <input id="sizeRange" type="range" min="0" max="8" step="1" value="7" aria-valuetext="48 pixels" />
+          <input id="sizeRange" type="range" min="0" max="10" step="1" value="8" aria-valuetext="48 pixels" />
         </div>
         <div class="control wide">
-          <div class="control-head"><label for="trackRange">Letter spacing</label><output id="trackVal" for="trackRange">-0.02em</output></div>
-          <input id="trackRange" type="range" min="-4" max="8" step="0.5" value="-2" />
+          <div class="control-head"><label for="trackRange">Letter spacing</label><output id="trackVal" for="trackRange">-0.025em</output></div>
+          <input id="trackRange" type="range" min="-4" max="8" step="any" value="-2.5" />
         </div>
         <div class="control">
           <span class="control-head" id="weightLabel">Weight</span>
           <div class="seg" role="group" aria-labelledby="weightLabel">
             <button type="button" data-w="400" aria-pressed="false">400</button>
-            <button type="button" data-w="500" aria-pressed="false">500</button>
-            <button type="button" data-w="600" aria-pressed="true">600</button>
+            <button type="button" data-w="500" aria-pressed="true">500</button>
+            <button type="button" data-w="600" aria-pressed="false">600</button>
             <button type="button" data-w="700" aria-pressed="false">700</button>
           </div>
         </div>
@@ -188,12 +171,12 @@
         </div>
       </div>
       <div class="presets" role="group" aria-label="Sample text">
-        <button class="chip" type="button" data-text="Il1 O0 69 QJ q – Quick 1,069 deals right now.">Look-alikes</button>
+        <button class="chip" type="button" data-text="I l 1   O 0   Q J q">Look-alikes</button>
+        <button class="chip" type="button" data-text="The last ferry leaves at 6:45 pm.">Ferry time</button>
         <button class="chip" type="button" data-text="$1,609,010.69  +$10,096.21  (+0.63%)  Order #1069-IL0">Prices and IDs</button>
         <button class="chip" type="button" data-text="Meeting 12:30–14:00 (ROOM 4B)  ⌘K ⇧⏎ ⌥⌫ &#x2713; &#x2715;">Times and keys</button>
         <button class="chip" type="button" data-text="Pack my box with five dozen liquor jugs. 0123456789">Pangram</button>
       </div>
-      <textarea id="stage" class="stage" rows="3" aria-label="Type tester" spellcheck="false">Il1 O0 69 QJ q – Quick 1,069 deals right now.</textarea>
     </div>
   </section>
 
@@ -204,9 +187,9 @@
     </div>
     <ul class="features">
       <li class="feature">
-        <div class="glyph" aria-hidden="true">Il1 O0</div>
+        <div class="glyph" aria-hidden="true">I l 1 &nbsp; O 0</div>
         <h3>Similar characters</h3>
-        <p><strong>I</strong> has serifs, <strong>l</strong> has a tail, <strong>1</strong> has a flag, and <strong>0</strong> is a clean narrow oval. <strong>6</strong>, <strong>9</strong>, <strong>J</strong>, and <strong>q</strong> get the same treatment.</p>
+        <p>The capital I has bars. The lowercase l curls at the bottom. The 1 has a foot, and the zero is narrower than the O.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">IÍÎÏ</div>
@@ -215,13 +198,13 @@
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">ij.!?</div>
-        <h3>A little warmth</h3>
-        <p>Dots are round and outer corners are softly rounded. Inner corners stay sharp, so small numbers don't blur.</p>
+        <h3>Round dots</h3>
+        <p>The i and j have round dots in both styles. So do the period and the question mark.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">12:30</div>
         <h3>Punctuation that fits</h3>
-        <p>Colons, dashes, and brackets move up to sit centered next to numbers and capitals, so times look right without any extra work.</p>
+        <p>The colon rises between digits so its dots sit in the middle of the time.</p>
       </li>
       <li class="feature">
         <div class="glyph" aria-hidden="true">⌘ ⇧ ⏎ &#x2713;</div>
@@ -231,7 +214,7 @@
       <li class="feature">
         <div class="glyph" aria-hidden="true"><i>Italic</i></div>
         <h3>Real italics</h3>
-        <p>They're drawn, not slanted by the browser. Every weight has one, and the look-alike fixes carry over.</p>
+        <p>Each text weight has its own italic. Compare the lowercase l with the number 1.</p>
       </li>
     </ul>
   </section>
@@ -239,13 +222,13 @@
   <section aria-labelledby="weights-heading">
     <div class="section-head">
       <h2 id="weights-heading">Four weights, each with an italic</h2>
-      <p class="aside">Regular, Medium, SemiBold, and Bold stay consistent from 12px captions to 72px headlines.</p>
+      <p class="aside">These samples use the text styles. Compare the curves in the upright and italic letters.</p>
     </div>
-    <div class="card waterfall">
-      <div class="w-item"><span class="w-sample" style="font-weight:400">Clear prices, <i>zero guesswork</i>: $1,069.00</span><span class="label">Regular · 400</span></div>
-      <div class="w-item"><span class="w-sample" style="font-weight:500">Clear prices, <i>zero guesswork</i>: $1,069.00</span><span class="label">Medium · 500</span></div>
-      <div class="w-item"><span class="w-sample" style="font-weight:600">Clear prices, <i>zero guesswork</i>: $1,069.00</span><span class="label">SemiBold · 600</span></div>
-      <div class="w-item"><span class="w-sample" style="font-weight:700">Clear prices, <i>zero guesswork</i>: $1,069.00</span><span class="label">Bold · 700</span></div>
+    <div class="waterfall">
+      <div class="w-item"><span class="w-sample" style="font-weight:400">Two bikes, <i>one way</i> · $16.00</span><span class="label">Regular · 400</span></div>
+      <div class="w-item"><span class="w-sample" style="font-weight:500">Two bikes, <i>one way</i> · $16.00</span><span class="label">Medium · 500</span></div>
+      <div class="w-item"><span class="w-sample" style="font-weight:600">Two bikes, <i>one way</i> · $16.00</span><span class="label">SemiBold · 600</span></div>
+      <div class="w-item"><span class="w-sample" style="font-weight:700">Two bikes, <i>one way</i> · $16.00</span><span class="label">Bold · 700</span></div>
     </div>
   </section>
 
@@ -254,16 +237,16 @@
       <h2 id="table-heading">Numbers that line up</h2>
       <p class="aside">Turn on tabular numbers to give every digit the same width, even in italics.</p>
     </div>
-    <div class="card table-wrap">
-      <table>
+    <div class="table-wrap">
+      <table aria-labelledby="table-heading">
         <thead>
           <tr><th>Item</th><th class="num">Bid</th><th class="num">Ask</th><th class="num">Spread</th><th class="num">Return</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>Quarterly index fund</strong></td><td class="num">$1,609,010.69</td><td class="num">$1,619,106.90</td><td class="num pos">+$10,096.21</td><td class="num pos">+0.63%</td></tr>
-          <tr><td><strong>Invoice #1069-IL0</strong></td><td class="num">$11,106.90</td><td class="num">$11,196.01</td><td class="num pos">+$89.11</td><td class="num pos">+0.80%</td></tr>
-          <tr><td><strong>Order QJ-6901</strong></td><td class="num">$69,010.11</td><td class="num">$70,690.00</td><td class="num pos">+$1,679.89</td><td class="num pos">+2.43%</td></tr>
-          <tr><td><strong>Treasury lot 0016</strong></td><td class="num">$10,960.00</td><td class="num">$11,169.01</td><td class="num pos">+$209.01</td><td class="num pos">+1.91%</td></tr>
+          <tr><th scope="row">Quarterly index fund</th><td data-label="Bid" class="num">$1,609,010.69</td><td data-label="Ask" class="num">$1,619,106.90</td><td data-label="Spread" class="num pos">+$10,096.21</td><td data-label="Return" class="num pos">+0.63%</td></tr>
+          <tr><th scope="row">Invoice #1069-IL0</th><td data-label="Bid" class="num">$11,106.90</td><td data-label="Ask" class="num">$11,196.01</td><td data-label="Spread" class="num pos">+$89.11</td><td data-label="Return" class="num pos">+0.80%</td></tr>
+          <tr><th scope="row">Order QJ-6901</th><td data-label="Bid" class="num">$69,010.11</td><td data-label="Ask" class="num">$70,690.00</td><td data-label="Spread" class="num pos">+$1,679.89</td><td data-label="Return" class="num pos">+2.43%</td></tr>
+          <tr><th scope="row">Treasury lot 0016</th><td data-label="Bid" class="num">$10,960.00</td><td data-label="Ask" class="num">$11,169.01</td><td data-label="Spread" class="num pos">+$209.01</td><td data-label="Return" class="num pos">+1.91%</td></tr>
         </tbody>
       </table>
     </div>
@@ -271,7 +254,7 @@
 
   <section aria-labelledby="charset-heading">
     <h2 id="charset-heading">Character set</h2>
-    <div class="card charset">
+    <div class="charset">
       <span>ABCDEFGHIJKLMNOPQRSTUVWXYZ</span>
       <span>abcdefghijklmnopqrstuvwxyz</span>
       <span>0123456789 $ € £ % + − × ÷ = ≠ ≤ ≥ ≈</span>
@@ -282,36 +265,30 @@
 
   <section aria-labelledby="display-heading">
     <div class="section-head">
-      <h2 id="display-heading">Pair it with Spears Display</h2>
-      <p class="aside">Spears Display sets headlines in capitals, even when you type in lowercase.</p>
+      <h2 id="display-heading">Spears Display for posters and covers</h2>
+      <p class="aside">Spears Display sets poster titles in capitals, even if you type in lowercase. Use Sans for the time, price, and directions.</p>
     </div>
-    <div class="card display-pair">
-      <div class="display-headline">Café hours<br>12:30–18:00</div>
-      <p class="aside">“Café hours” appears as “CAFÉ HOURS.” Look for the accent on É, the round O, and the straight leg on R.</p>
-      <div class="display-meta">
-        <span>Spears Display 1.100 · 22.2 KiB WOFF2</span>
-        <span>0 overlaps in 4,356 capital and digit pairs</span>
-        <span>Free under SIL OFL 1.1</span>
-      </div>
-    </div>
+    <div class="display-headline">Gulf Islands<br>Bike tour</div>
+    <p>Friday at 9 am · Meet at the ferry terminal.</p>
   </section>
 
   <section aria-labelledby="get-heading">
     <div class="section-head">
       <h2 id="get-heading">How to get started</h2>
-      <p class="aside">Install the desktop fonts, or add the web fonts to your site and set your font family to Spears Sans.</p>
+      <p class="aside">Start with Spears Sans Regular for paragraphs and Spears Sans Heading Medium for headlines. The web stylesheets include both.</p>
     </div>
     <div class="links">
+      <a class="go" href="./fonts/SpearsSansHeading-Medium.woff2" download>Heading Medium (.woff2)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/desktop">Desktop fonts (.ttf)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/tree/main/fonts/web">Web fonts (.woff2)</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/blob/main/css/spears-sans.css">Spears Sans CSS</a>
       <a class="go" href="https://github.com/cameronspears/spears-sans/blob/main/css/spears-display.css">Spears Display CSS</a>
-      <a class="go" href="https://github.com/cameronspears/spears-sans#readme">Full docs</a>
+      <a class="go" href="https://github.com/cameronspears/spears-sans">GitHub and setup guide</a>
     </div>
   </section>
 </main>
 
-<footer class="wrap">
+<footer class="s-page">
   <p>Spears Sans is open source under the SIL Open Font License 1.1. You can use it, change it, and ship it in personal or commercial work. Copyright 2026 Cameron Spears.</p>
   <p>Built on <a href="https://vercel.com/font">Geist</a> by Vercel, <a href="https://www.brailleinstitute.org/freefont">Atkinson Hyperlegible Next</a> by the Braille Institute, and <a href="https://fonts.google.com/specimen/Bowlby+One">Bowlby One</a> by Vernon Adams (for Spears Display).</p>
 </footer>
@@ -319,38 +296,60 @@
 <script>
   const stage = document.getElementById('stage');
   const $ = (id) => document.getElementById(id);
-  // the Spears type scale, with its line-height pairs
-  const SCALE = [[12, 16], [14, 20], [16, 24], [18, 28], [21, 28], [24, 32], [36, 44], [48, 52], [72, 76]];
+  const scale = [[12,16], [14,20], [16,24], [18,28], [21,28], [24,32], [28,36], [32,40], [48,52], [72,76], [80,86]];
+  const selected = key => document.querySelector(`[data-${key}][aria-pressed="true"]`).dataset[key];
 
-  $('sizeRange').addEventListener('input', (e) => {
-    const [size, lh] = SCALE[e.target.value];
+  function updateType() {
+    const [size, height] = scale[$('sizeRange').value];
+    const weight = selected('w');
+    const style = selected('style');
+    const heading = size >= 28 && weight === '500' && style === 'normal';
+    stage.style.fontFamily = heading ? 'var(--font-headline)' : 'var(--font-sans)';
     stage.style.fontSize = size + 'px';
-    stage.style.lineHeight = lh + 'px';
+    stage.style.lineHeight = height + 'px';
+    stage.style.fontWeight = weight;
+    stage.style.fontStyle = style;
+    stage.style.fontVariantNumeric = selected('num');
     $('sizeVal').textContent = size + 'px';
-    e.target.setAttribute('aria-valuetext', size + ' pixels');
-  });
-  $('trackRange').addEventListener('input', (e) => {
-    const em = (Number(e.target.value) / 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + 'em';
+    $('sizeRange').setAttribute('aria-valuetext', size + ' pixels');
+  }
+  function updateSpacing() {
+    const em = Number((Number($('trackRange').value) / 100).toFixed(6)) + 'em';
     stage.style.letterSpacing = em;
     $('trackVal').textContent = em;
-  });
-
-  // segmented controls: one pressed button per group sets one style on the tester
-  for (const [attr, prop] of [['w', 'fontWeight'], ['style', 'fontStyle'], ['num', 'fontVariantNumeric']]) {
+    $('trackRange').setAttribute('aria-valuetext', em);
+  }
+  function resize() {
+    updateType();
+    const [size] = scale[$('sizeRange').value];
+    const role = size >= 48 ? 'display' : size >= 28 ? 'title' : size >= 21 ? 'heading' : null;
+    const spacing = role ? getComputedStyle(stage).getPropertyValue('--track-' + role) : '0';
+    $('trackRange').value = parseFloat(spacing) * 100;
+    updateSpacing();
+  }
+  $('sizeRange').addEventListener('input', resize);
+  $('trackRange').addEventListener('input', updateSpacing);
+  for (const attr of ['w', 'style', 'num']) {
     const group = document.querySelectorAll(`[data-${attr}]`);
-    group.forEach((btn) => btn.addEventListener('click', () => {
-      group.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      stage.style[prop] = btn.dataset[attr];
+    group.forEach(btn => btn.addEventListener('click', () => {
+      group.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      updateType();
     }));
   }
+  resize();
   document.querySelectorAll('[data-text]').forEach((btn) => btn.addEventListener('click', () => { stage.value = btn.dataset.text; }));
 
-  // theme: follows the system until you choose, then remembers nothing (one page, one visit)
+  // Follow the system until someone switches themes.
   const root = document.documentElement, themeBtn = $('themeBtn');
-  const setTheme = (dark) => { root.dataset.theme = dark ? 'dark' : 'light'; themeBtn.textContent = dark ? 'Light mode' : 'Dark mode'; };
+  const setTheme = (dark) => { root.dataset.theme = dark ? 'dark' : 'light'; themeBtn.setAttribute('aria-checked', String(dark)); };
   setTheme(matchMedia('(prefers-color-scheme: dark)').matches);
   themeBtn.addEventListener('click', () => setTheme(root.dataset.theme !== 'dark'));
 </script>
-<script type="module">import { glideScroll } from './vendor/glide-scroll.js'; glideScroll({ catchUpMs: 120 });</script>
+<script type="module">
+  if (location.protocol !== 'file:') {
+    const { glideScroll } = await import('./vendor/glide-scroll.js');
+    glideScroll({ catchUpMs: 120 });
+  }
+</script>
 </body>
 </html>

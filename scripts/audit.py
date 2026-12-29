@@ -30,6 +30,7 @@ WEB = ROOT / "fonts" / "web"
 EXPECTED_STATIC = [
     ("SpearsSans-Regular", 400, False),
     ("SpearsSans-Medium", 500, False),
+    ("SpearsSansHeading-Medium", 500, False),
     ("SpearsSans-SemiBold", 600, False),
     ("SpearsSans-Bold", 700, False),
     ("SpearsSans-Italic", 400, True),
@@ -68,6 +69,30 @@ def check_metrics(f: TTFont, path: Path) -> list[str]:
     return errors
 
 
+def check_heading(heading: TTFont, path: Path) -> list[str]:
+    """Prevent a regular Medium copy or a name clash from hiding the optical size."""
+    errors = []
+    names = heading["name"]
+    if names.getDebugName(16) != "Spears Sans Heading" or names.getDebugName(6) != path.stem:
+        errors.append(f"{path.name}: heading and text styles need distinct installation names")
+    source = path.with_name("SpearsSans-Medium" + path.suffix)
+    if not source.exists():
+        return errors + [f"Missing reference: {source}"]
+    text = TTFont(source)
+    for face, ratio in ((text, 0.24), (heading, 0.06)):
+        h = face["glyf"]["H"]
+        # First point on the baseline after the outside curve of the left stem.
+        radius = min(x for (x, y), flag in zip(h.coordinates, h.flags) if y == h.yMin and flag & 1) - h.xMin
+        if abs(radius - build.measure_H_stem(face, 150) * ratio) > 1:
+            errors.append(f"{path.name}: expected a {ratio:.0%} corner on the Medium H")
+    cmap = heading.getBestCmap()
+    if text.getBestCmap() != cmap or any(text["hmtx"][n][0] != heading["hmtx"][n][0] for n in cmap.values()):
+        errors.append(f"{path.name}: heading letters must keep the text character set and widths")
+    if len({tuple(heading["glyf"][cmap[ord(c)]].coordinates) for c in "Il1" if ord(c) in cmap}) != 3:
+        errors.append(f"{path.name}: I, l and 1 must have distinct outlines")
+    return errors
+
+
 def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = False) -> list[str]:
     errs: list[str] = []
     if not path.exists():
@@ -75,6 +100,8 @@ def check_font(path: Path, expected_weight: int, italic: bool, is_vf: bool = Fal
     f = TTFont(path)
     cmap = f.getBestCmap()
     errs.extend(check_metrics(f, path))
+    if path.stem == "SpearsSansHeading-Medium":
+        errs.extend(check_heading(f, path))
     figures = build.substitutions(f, "tnum")
     cells = [figures.get(cmap.get(ord(ch))) for ch in string.digits]
     if None in cells or len(set(cells)) != 10 or len({f["hmtx"][name][0] for name in cells}) != 1:

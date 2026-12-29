@@ -2,6 +2,7 @@
 """
 Build Spears Sans v2.0:
 - 4 upright static weights (Regular 400, Medium 500, SemiBold 600, Bold 700)
+- 1 upright Heading Medium (500) for large type
 - 4 true italic static weights (Italic, Medium Italic, SemiBold Italic, Bold Italic)
 - 2 variable fonts (SpearsSans[wght] + SpearsSans-Italic[wght], continuous 400-700)
 in both WOFF2 (web) and TTF (desktop) formats.
@@ -1570,13 +1571,15 @@ def refine_gpos_kerning(font: TTFont, swapped_glyphs: set[str], custom_pairs: di
 # Metadata & subsetting
 # ---------------------------------------------------------------------------
 
-def set_font_names(font: TTFont, style_name: str, weight_value: int, italic: bool = False, variable: bool = False) -> None:
-    family = "Spears Sans"
+def set_font_names(
+    font: TTFont, style_name: str, weight_value: int,
+    italic: bool = False, variable: bool = False, family: str = "Spears Sans",
+) -> None:
     full_name = f"{family} {style_name}" if not variable else (f"{family} Italic" if italic else family)
     ps_name = (
         ("SpearsSans-Italic" if italic else "SpearsSans-Regular")
         if variable
-        else f"SpearsSans-{style_name.replace(' ', '')}"
+        else f"{family}-{style_name}".replace(" ", "")
     )
     ribbi = style_name if style_name in ("Regular", "Bold", "Italic", "Bold Italic") else ("Italic" if italic else "Regular")
 
@@ -1660,6 +1663,7 @@ def build_weight(
     style: str,
     italic: bool = False,
     corner_mask: dict[str, list[list[bool]]] | None = None,
+    *, heading: bool = False,
 ) -> tuple[TTFont, dict[str, list[list[bool]]]]:
     geist = instantiateVariableFont(geist_vf, {"wght": weight}, inplace=False)
     atk_ref = instantiateVariableFont(atk_vf, {"wght": 400}, inplace=False)
@@ -1742,12 +1746,14 @@ def build_weight(
     ui_syms = add_ui_symbols(geist, geist_stem)
     case_cnt = add_case_and_calt(geist)
 
-    corner_r = round(geist_stem * 0.24, 1)
+    # Keep the same letter skeletons, dots and widths in both optical sizes.
+    family = "Spears Sans Heading" if heading else "Spears Sans"
+    corner_r = round(geist_stem * (0.06 if heading else 0.24), 1)
     corners, mask = round_exterior_corners(geist, corner_r, corner_mask=corner_mask)
     if italic:
         shear_glyphs(geist, ITALIC_TAN, pivot)
 
-    set_font_names(geist, style, weight, italic=italic)
+    set_font_names(geist, style, weight, italic=italic, family=family)
     subset_font(geist)
     sync_bearings(geist)
 
@@ -1766,7 +1772,7 @@ def build_weight(
     DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
     DOCS_FONTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    stem = f"SpearsSans-{style.replace(' ', '')}"
+    stem = geist["name"].getDebugName(6)
     ttf_path = DESKTOP_DIR / f"{stem}.ttf"
     woff2_path = WEB_DIR / f"{stem}.woff2"
     geist.save(ttf_path)
@@ -1776,7 +1782,7 @@ def build_weight(
     (DOCS_FONTS_DIR / f"{stem}.woff2").write_bytes(woff2_path.read_bytes())
 
     print(
-        f"Spears Sans {style:<15} ({weight}): stem={geist_stem:.1f}u <- Atk w={min(atk_weights.values()):.0f}-{max(atk_weights.values()):.0f} | "
+        f"{family} {style:<15} ({weight}): stem={geist_stem:.1f}u <- Atk w={min(atk_weights.values()):.0f}-{max(atk_weights.values()):.0f} | "
         f"r={corner_r}u ({corners}c, {dots}d, {ui_syms}sym, {case_cnt}case) | kern=-{removed_kerns}/+{added_kerns} | "
         f"{woff2_path.stat().st_size/1024:.1f} KB woff2 / {ttf_path.stat().st_size/1024:.1f} KB ttf"
     )
@@ -1841,6 +1847,9 @@ def main() -> None:
             upright_mask = mask
         upright_masters.append((weight, style, DESKTOP_DIR / f"SpearsSans-{style.replace(' ', '')}.ttf"))
     build_variable_font(upright_masters, italic=False)
+
+    # A separate optical size keeps existing text fonts and weight axes intact.
+    build_weight(geist_vf, atk_vf, 500, "Medium", heading=True, corner_mask=upright_mask)
 
     # 2. Italic static weights (topology-locked to Italic 400) + Italic Variable Font
     italic_masters: list[tuple[int, str, Path]] = []
