@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://cameronspears.github.io/spears-sans/">
+  <a href="https://cameronspears.com/spears-sans/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./assets/specimen-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset="./assets/specimen-light.png" />
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://cameronspears.github.io/spears-sans/">Try the live interactive demo &rarr;</a></strong>
+  <strong><a href="https://cameronspears.com/spears-sans/">Try the live interactive demo &rarr;</a></strong>
   &nbsp;&middot;&nbsp;
   <a href="./fonts/desktop/">Download Desktop (.ttf)</a>
   &nbsp;&middot;&nbsp;
@@ -27,11 +27,11 @@ Sans comes in Regular, Medium, SemiBold, and Bold, each with an italic. The two 
 
 ## What's new in Spears Display 1.100
 
-We redrew 16 capitals. Look for the straight leg on `R`, the level ends of `E`, and the round `O` in [the demo](https://cameronspears.github.io/spears-sans/#display-heading). We also evened out the gap above 26 accented letters, including `É`, `Î`, and `Ñ`. The family name and filenames stayed the same.
+We redrew 16 capitals. Look for the straight leg on `R`, the level ends of `E`, and the round `O` in [the demo](https://cameronspears.com/spears-sans/#display-heading). We also evened out the gap above 26 accented letters, including `É`, `Î`, and `Ñ`. The family name and filenames stayed the same.
 
 ## How to get started
 
-Try the [demo](https://cameronspears.github.io/spears-sans/), then choose desktop or web fonts.
+Try the [demo](https://cameronspears.com/spears-sans/), then choose desktop or web fonts.
 
 ### Desktop (macOS, Windows, and Linux)
 Download the `.ttf` files from [`fonts/desktop/`](fonts/desktop/) and install them with Font Book (macOS) or your system font manager.
